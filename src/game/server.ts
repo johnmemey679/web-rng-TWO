@@ -1,5 +1,6 @@
 import { readGifts, type GiftEvent } from "./gifts";
 import { weatherLuck } from "./weather";
+import { MERCHANT_CATALOGUE, type MerchantOffer, type MerchantVisit } from "./merchant";
 /** Shared state every player reads live. Only the admin panel (server-checked) can change it. */
 export interface ServerState {
   luckMult: number;
@@ -23,6 +24,8 @@ export interface ServerState {
   stormAt: number | null;
   stormCount: number;
   gifts: GiftEvent[];
+  /** The Mystery Traveller's current visit; null until they first wander in. */
+  merchant: MerchantVisit | null;
   /** Recent rolls rare enough for the global chat feed, oldest first. */
   rares: RareEvent[];
 }
@@ -60,6 +63,7 @@ export const EMPTY_SERVER: ServerState = {
   stormCount: 0,
   gifts: [],
   rares: [],
+  merchant: null,
 };
 
 export interface ServerRow {
@@ -81,6 +85,7 @@ export interface ServerRow {
   storm_count: number | string;
   gift_events?: unknown;
   rare_events?: unknown;
+  merchant_visit?: unknown;
 }
 
 const ms = (v: string | null) => (v ? Date.parse(v) : null);
@@ -105,10 +110,39 @@ export function fromRow(r: ServerRow): ServerState {
     stormCount: Number(r.storm_count) || 0,
     gifts: readGifts(r.gift_events),
     rares: readRares(r.rare_events),
+    merchant: readMerchant(r.merchant_visit),
   };
 }
 
 /** Safe read: the column is JSON, so a malformed value is dropped instead of crashing. */
+/**
+ * Merchant visits arrive as plain JSON from storage. Keep only offers this build can sell,
+ * so a stale row from an older catalogue can never inject an unknown potion or price.
+ */
+export function readMerchant(value: unknown): MerchantVisit | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Partial<MerchantVisit>;
+  const offers: MerchantOffer[] = [];
+  if (Array.isArray(raw.offers)) {
+    for (const item of raw.offers) {
+      const offer = item as Partial<MerchantOffer>;
+      const entry = MERCHANT_CATALOGUE.find((e) => e.potion === offer.potion);
+      const stock = Math.floor(Number(offer.stock ?? 0));
+      if (!entry || !(stock > 0)) continue;
+      offers.push({ potion: entry.potion, price: entry.price, rarity: entry.rarity, stock });
+    }
+  }
+  const seq = Math.floor(Number(raw.seq ?? 0));
+  const until = Number(raw.until ?? 0);
+  const nextAt = Number(raw.nextAt ?? 0);
+  return {
+    seq: seq > 0 ? seq : 0,
+    until: Number.isFinite(until) && until > 0 ? until : 0,
+    nextAt: Number.isFinite(nextAt) && nextAt > 0 ? nextAt : 0,
+    offers,
+  };
+}
+
 export function readRares(value: unknown): RareEvent[] {
   if (!Array.isArray(value)) return [];
   const ok = value.filter((r): r is RareEvent => {
@@ -125,7 +159,31 @@ export function rareMessage(r: RareEvent): string {
   return `[GLOBAL] ${r.player} HAS GOTTEN ${r.aura} (${r.odds}${rank})`;
 }
 
+/** What every player sees about the traveller right now. */
+export interface LiveMerchant {
+  seq: number;
+  open: boolean;
+  /** Countdown while the shop is open. */
+  closesInMs: number;
+  /** Time until the next appearance while the shop is closed. */
+  nextInMs: number;
+  offers: MerchantOffer[];
+}
+
+export function liveMerchant(s: ServerState, now: number): LiveMerchant {
+  const visit = s.merchant;
+  const open = !!visit && visit.until > now && visit.offers.length > 0;
+  return {
+    seq: visit?.seq ?? 0,
+    open,
+    closesInMs: open && visit ? Math.max(0, visit.until - now) : 0,
+    nextInMs: open || !visit ? 0 : Math.max(0, visit.nextAt - now),
+    offers: open && visit ? visit.offers.map((offer) => ({ ...offer })) : [],
+  };
+}
+
 export interface LiveServer {
+  merchant: LiveMerchant;
   luck: number;
   luckLeft: number;
   speed: number;
@@ -158,6 +216,7 @@ export function liveServer(s: ServerState, now: number): LiveServer {
     weatherNextLeft,
     weatherLuck: wLuck,
     weatherAuto: s.weatherAuto,
+    merchant: liveMerchant(s, now),
   };
 }
 
