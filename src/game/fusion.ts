@@ -20,9 +20,11 @@ export function fusionPool(ids: readonly string[], bias = 0): FusionPool {
   const base = ids.length === 4 ? [40, 35, 15, 10] : ids.length === 3 ? [45, 35, 12, 8] : [50, 35, 10, 5];
   const percentages = [...base];
   if (bias > 0) {
-    const shift = Math.min(percentages[0] - 1, 8 * bias);
-    percentages[0] -= shift;
-    percentages[percentages.length - 1] += shift;
+    const first = percentages[0] ?? 0;
+    const lastIndex = percentages.length - 1;
+    const shift = Math.min(first - 1, 8 * bias);
+    percentages[0] = first - shift;
+    percentages[lastIndex] = (percentages[lastIndex] ?? 0) + shift;
   }
   return {
     name: special ? "Forbidden union" : advanced ? "Ascendant fusion" : "Elemental fusion",
