@@ -127,7 +127,7 @@ describe("buying from the traveller", () => {
 
 describe("buying with the player's own save", () => {
   it("deducts coins and adds the potion to the existing inventory", () => {
-    const start = { ...initialState("tester"), coins: 1_000 };
+    const start = { ...initialState(), coins: 1_000 };
     const next = buyMerchantPotion(start, "fortune", 12_000)!;
     expect(next).toBeNull();
     const bought = buyMerchantPotion(start, "fortune", 400)!;
@@ -137,7 +137,7 @@ describe("buying with the player's own save", () => {
   });
 
   it("rejects a purchase the player cannot afford", () => {
-    const poor = { ...initialState("tester"), coins: 399 };
+    const poor = { ...initialState(), coins: 399 };
     expect(buyMerchantPotion(poor, "luck", 400)).toBeNull();
   });
 });
