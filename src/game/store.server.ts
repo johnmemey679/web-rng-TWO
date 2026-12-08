@@ -19,6 +19,31 @@ export type AdminCommand =
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
+/**
+ * Admin code. ADMIN_CODE wins when the deployment sets it; otherwise the built-in
+ * fallback below is used. This module is server-only, so the value is never part of
+ * the browser bundle — the page can only find out by asking the server.
+ */
+const FALLBACK_ADMIN_CODE = "tung6767";
+
+/** True while the deployment has no ADMIN_CODE secret, so the panel can say so. */
+export const usingDefaultAdminCode = () => !process.env["ADMIN_CODE"];
+
+/** Compares in server code only; typing case or stray spaces does not matter. */
+export async function checkAdminCode(code: unknown): Promise<boolean> {
+  const real = (process.env["ADMIN_CODE"] || FALLBACK_ADMIN_CODE).trim().toLowerCase();
+  const given = typeof code === "string" ? code.trim().toLowerCase() : "";
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  if (given.length === 0 || given.length > 64) {
+    await sleep(700);
+    return false;
+  }
+  let diff = given.length ^ real.length;
+  for (let i = 0; i < real.length; i++) diff |= (given.charCodeAt(i) || 0) ^ real.charCodeAt(i);
+  if (diff !== 0) await sleep(700);
+  return diff === 0;
+}
+
 /** Bounded so a polling client never receives an unbounded gift list. */
 const GIFT_HISTORY = 20;
 
