@@ -23,6 +23,22 @@ export interface ServerState {
   stormAt: number | null;
   stormCount: number;
   gifts: GiftEvent[];
+  /** Recent rolls rare enough for the global chat feed, oldest first. */
+  rares: RareEvent[];
+}
+
+/** A roll rare enough that every player sees it in chat. */
+export interface RareEvent {
+  id: string;
+  player: string;
+  auraId: string;
+  aura: string;
+  chance: number;
+  /** Ready to print, e.g. "1 in 30 billion". */
+  odds: string;
+  /** 1 = the rarest aura in the game. Null when it only qualified on odds. */
+  rank: number | null;
+  at: number;
 }
 
 export const EMPTY_SERVER: ServerState = {
@@ -43,6 +59,7 @@ export const EMPTY_SERVER: ServerState = {
   stormAt: null,
   stormCount: 0,
   gifts: [],
+  rares: [],
 };
 
 export interface ServerRow {
@@ -63,6 +80,7 @@ export interface ServerRow {
   storm_at: string | null;
   storm_count: number | string;
   gift_events?: unknown;
+  rare_events?: unknown;
 }
 
 const ms = (v: string | null) => (v ? Date.parse(v) : null);
@@ -86,7 +104,25 @@ export function fromRow(r: ServerRow): ServerState {
     stormAt: ms(r.storm_at),
     stormCount: Number(r.storm_count) || 0,
     gifts: readGifts(r.gift_events),
+    rares: readRares(r.rare_events),
   };
+}
+
+/** Safe read: the column is JSON, so a malformed value is dropped instead of crashing. */
+export function readRares(value: unknown): RareEvent[] {
+  if (!Array.isArray(value)) return [];
+  const ok = value.filter((r): r is RareEvent => {
+    if (!r || typeof r !== "object") return false;
+    const e = r as Partial<RareEvent>;
+    return typeof e.id === "string" && typeof e.aura === "string" && Number.isFinite(Number(e.chance));
+  });
+  return ok.slice(-12);
+}
+
+/** The line everyone reads: "[GLOBAL] NAME HAS GOTTEN Aura (1 in 30 billion · #2 RAREST)". */
+export function rareMessage(r: RareEvent): string {
+  const rank = r.rank ? ` · #${r.rank} RAREST` : "";
+  return `[GLOBAL] ${r.player} HAS GOTTEN ${r.aura} (${r.odds}${rank})`;
 }
 
 export interface LiveServer {
