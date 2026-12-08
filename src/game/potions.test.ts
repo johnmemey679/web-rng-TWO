@@ -28,7 +28,7 @@ function withEffects(effects: Partial<Record<keyof GameState["effects"], number>
 
 describe("potion catalogue", () => {
   it("has the tiered luck and speed potions plus the two one-roll potions", () => {
-    expect(POTION_ORDER).toEqual(["luck", "luck2", "luck3", "speed", "speed2", "speed3", "heavenly", "oblivion"]);
+    expect(POTION_ORDER).toEqual(["luck", "luck2", "luck3", "fortune", "speed", "speed2", "speed3", "heavenly", "oblivion"]);
     expect(POTIONS.luck2.name).toBe("Lucky II Potion");
     expect(POTIONS.luck3.name).toBe("Lucky III Potion");
     expect(POTIONS.speed2.name).toBe("Speed II Potion");
@@ -151,6 +151,8 @@ describe("falling potion odds", () => {
     expect(randomPotion(() => 0.99)).toBe("speed3");
     const seen = new Set<PotionKind>();
     for (let i = 0; i < 100_000; i += 1) seen.add(randomPotion());
-    expect(seen.size).toBe(POTION_ORDER.length);
+    // Fortune is merchant-exclusive, so falling drops never include it.
+    expect(seen.size).toBe(POTION_ORDER.length - 1);
+    expect(seen.has("fortune")).toBe(false);
   });
 });
