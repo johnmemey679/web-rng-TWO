@@ -10,6 +10,10 @@
 - [x] Add Heavenly and Oblivion potions consumed by one roll
 - [x] Test live gifts, potion consumption, persistence and mobile controls; commit
 
+- [x] Add Luck II/III and Speed II/III potion tiers with their own timers and drop odds
+- [x] Hide zero-count potions from the potion inventory and show an empty state
+- [x] Test potion tiers, inventory filtering, drops and rendering; deploy and verify
+
 - [x] Add three selectable dimensions and biome-exclusive aura pools
 - [x] Add biome atmospheres, travel menu and collection labels
 - [x] Test exclusivity, odds and persistence; verify real rolls and commit
