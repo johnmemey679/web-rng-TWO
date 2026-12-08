@@ -1,11 +1,15 @@
 import { AURA_BY_ID, getAura, type Aura } from "./auras";
 import { discardAura, usedSlots, type GameState } from "./engine";
+import { skillEffects } from "./skills";
 
 export interface FusionOutcome { aura: Aura; percent: number }
 export interface FusionPool { name: string; outcomes: FusionOutcome[] }
 
-/** All four percentages are exact; gear, potion and server luck do not alter fusion. */
-export function fusionPool(ids: readonly string[]): FusionPool {
+/**
+ * All four percentages are exact; gear, potion and server luck do not alter fusion.
+ * bias is the Fusion Savant skill: it moves weight from the commonest outcome to the rarest.
+ */
+export function fusionPool(ids: readonly string[], bias = 0): FusionPool {
   const special = ids.includes("infinity") && ids.includes("curse");
   const advanced = ids.length >= 2 && ids.every((id) => getAura(id).chance >= 1_000_000);
   const outcomes = special
@@ -13,7 +17,13 @@ export function fusionPool(ids: readonly string[]): FusionPool {
     : advanced
       ? ["fusion-resonance", "fusion-chimera", "fusion-cataclysm", "fusion-duality"]
       : ["fusion-alloy", "fusion-resonance", "fusion-chimera", "fusion-cataclysm"];
-  const percentages = ids.length === 4 ? [40, 35, 15, 10] : ids.length === 3 ? [45, 35, 12, 8] : [50, 35, 10, 5];
+  const base = ids.length === 4 ? [40, 35, 15, 10] : ids.length === 3 ? [45, 35, 12, 8] : [50, 35, 10, 5];
+  const percentages = [...base];
+  if (bias > 0) {
+    const shift = Math.min(percentages[0] - 1, 8 * bias);
+    percentages[0] -= shift;
+    percentages[percentages.length - 1] += shift;
+  }
   return {
     name: special ? "Forbidden union" : advanced ? "Ascendant fusion" : "Elemental fusion",
     outcomes: outcomes.map((id, i) => ({ aura: getAura(id), percent: percentages[i] ?? 0 })),
@@ -45,7 +55,7 @@ export type FusionResult = { ok: true; state: GameState; aura: Aura } | { ok: fa
 export function fuseAuras(s: GameState, ids: readonly string[], rng: () => number = Math.random): FusionResult {
   const error = fusionError(s, ids);
   if (error) return { ok: false, state: s, error };
-  const pool = fusionPool(ids);
+  const pool = fusionPool(ids, skillEffects(s).fusion);
   const sample = rng();
   if (!Number.isFinite(sample) || sample < 0 || sample >= 1) return { ok: false, state: s, error: "Fusion failed. Your auras were not consumed." };
   let cumulative = 0;
@@ -59,6 +69,7 @@ export function fuseAuras(s: GameState, ids: readonly string[], rng: () => numbe
       ...next,
       storage: { ...next.storage, [outcome.aura.id]: (next.storage[outcome.aura.id] ?? 0) + 1 },
       discovered: next.discovered.includes(outcome.aura.id) ? next.discovered : [...next.discovered, outcome.aura.id],
+      fusions: next.fusions + 1,
     },
   };
 }
