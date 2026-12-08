@@ -12,16 +12,68 @@ export const MAX_EQUIPPED = 2;
 export const QUICK_ROLL_COST = 300;
 export const BASE_SPIN_MS = 1800;
 
-export type PotionKind = "luck" | "speed" | "heavenly" | "oblivion";
+/** Timed potions keep their own timer; two tiers of the same stat never stack, the strongest active one wins. */
+export type TimedPotionKind = "luck" | "luck2" | "luck3" | "speed" | "speed2" | "speed3";
 export type OneRollPotion = "heavenly" | "oblivion";
-export const POTION_TONE: Record<PotionKind, string> = { luck: "text-potion-luck", speed: "text-potion-speed", heavenly: "text-potion-heavenly", oblivion: "text-potion-oblivion" };
+export type PotionKind = TimedPotionKind | OneRollPotion;
+export type PotionIcon = "luck" | "speed" | "heavenly" | "oblivion";
 
-export const POTIONS: Record<PotionKind, { name: string; bonus: number; durationMs: number }> = {
-  luck: { name: "Lucky Potion", bonus: 1, durationMs: 90_000 },
-  speed: { name: "Speed Potion", bonus: 0.5, durationMs: 90_000 },
-  heavenly: { name: "Heavenly Potion", bonus: 100_000, durationMs: 0 },
-  oblivion: { name: "Oblivion Potion", bonus: 1_000_000, durationMs: 0 },
+export const POTION_TONE: Record<PotionKind, string> = {
+  luck: "text-potion-luck",
+  luck2: "text-potion-luck",
+  luck3: "text-potion-luck",
+  speed: "text-potion-speed",
+  speed2: "text-potion-speed",
+  speed3: "text-potion-speed",
+  heavenly: "text-potion-heavenly",
+  oblivion: "text-potion-oblivion",
 };
+
+/** Rarity order: weakest first, the one-roll mega potions last. Also the inventory order. */
+export const POTION_ORDER: PotionKind[] = ["luck", "luck2", "luck3", "speed", "speed2", "speed3", "heavenly", "oblivion"];
+
+export const POTIONS: Record<PotionKind, { name: string; bonus: number; durationMs: number; icon: PotionIcon }> = {
+  luck: { name: "Lucky Potion", bonus: 1, durationMs: 90_000, icon: "luck" },
+  luck2: { name: "Lucky II Potion", bonus: 2, durationMs: 120_000, icon: "luck" },
+  luck3: { name: "Lucky III Potion", bonus: 3, durationMs: 150_000, icon: "luck" },
+  speed: { name: "Speed Potion", bonus: 0.5, durationMs: 90_000, icon: "speed" },
+  speed2: { name: "Speed II Potion", bonus: 1, durationMs: 120_000, icon: "speed" },
+  speed3: { name: "Speed III Potion", bonus: 1.5, durationMs: 150_000, icon: "speed" },
+  heavenly: { name: "Heavenly Potion", bonus: 100_000, durationMs: 0, icon: "heavenly" },
+  oblivion: { name: "Oblivion Potion", bonus: 1_000_000, durationMs: 0, icon: "oblivion" },
+};
+
+export function isOneRollPotion(kind: PotionKind): kind is OneRollPotion {
+  return POTIONS[kind].durationMs === 0;
+}
+
+/** Best bonus of the running potions for one stat (tiers do not add up). */
+export function activePotionBonus(s: GameState, icon: "luck" | "speed"): number {
+  let best = 0;
+  for (const k of POTION_ORDER) {
+    const p = POTIONS[k];
+    if (p.icon !== icon || p.durationMs === 0) continue;
+    if ((s.effects[k] ?? 0) > 0) best = Math.max(best, p.bonus);
+  }
+  return best;
+}
+
+/** Timed potions currently running, weakest first, for the HUD. */
+export function activePotions(s: GameState): { kind: TimedPotionKind; remainingMs: number }[] {
+  return POTION_ORDER.filter((k): k is TimedPotionKind => !isOneRollPotion(k) && (s.effects[k] ?? 0) > 0).map((k) => ({
+    kind: k,
+    remainingMs: s.effects[k],
+  }));
+}
+
+/** Potions the player owns (count above zero). Empty potions are hidden from the inventory. */
+export function ownedPotions(s: GameState): PotionKind[] {
+  return POTION_ORDER.filter((k) => (s.potions[k] ?? 0) > 0);
+}
+
+export function potionCount(s: GameState): number {
+  return POTION_ORDER.reduce((sum, k) => sum + (s.potions[k] ?? 0), 0);
+}
 
 export interface GameState {
   playerName: string;
@@ -36,8 +88,8 @@ export interface GameState {
   gears: string[];
   equipped: string[];
   potions: Record<PotionKind, number>;
-  /** ms of effect remaining */
-  effects: Record<"luck" | "speed", number>;
+  /** ms of effect remaining, one timer per timed potion */
+  effects: Record<TimedPotionKind, number>;
   oneRollPotion: OneRollPotion | null;
   receivedGifts: string[];
   autoRoll: boolean;
@@ -70,8 +122,8 @@ export function initialState(): GameState {
     discovered: [],
     gears: [],
     equipped: [],
-    potions: { luck: 0, speed: 0, heavenly: 0, oblivion: 0 },
-    effects: { luck: 0, speed: 0 },
+    potions: { luck: 0, luck2: 0, luck3: 0, speed: 0, speed2: 0, speed3: 0, heavenly: 0, oblivion: 0 },
+    effects: { luck: 0, luck2: 0, luck3: 0, speed: 0, speed2: 0, speed3: 0 },
     oneRollPotion: null,
     receivedGifts: [],
     autoRoll: false,
@@ -100,14 +152,14 @@ function equippedGears(s: GameState): Gear[] {
 /** serverMult is the luck boost the admin gave everyone (1 = none). */
 export function getLuck(s: GameState, bonus = false, serverMult = 1): number {
   const gear = equippedGears(s).reduce((sum, g) => sum + g.luck, 0);
-  const potion = s.effects.luck > 0 ? POTIONS.luck.bonus : 0;
+  const potion = activePotionBonus(s, "luck");
   const skill = skillEffects(s).luck;
   return (1 + gear + potion + skill) * (bonus ? BONUS_MULT : 1) * serverMult * (s.oneRollPotion ? POTIONS[s.oneRollPotion].bonus : 1);
 }
 
 export function getSpeed(s: GameState, serverMult = 1): number {
   const gear = equippedGears(s).reduce((sum, g) => sum + g.speed, 0);
-  const potion = s.effects.speed > 0 ? POTIONS.speed.bonus : 0;
+  const potion = activePotionBonus(s, "speed");
   const eff = skillEffects(s);
   // Auto Flow only helps while auto-roll is running.
   const auto = s.autoRoll ? eff.autoSpeed : 0;
@@ -250,16 +302,13 @@ export function collectPotion(s: GameState, kind: PotionKind): GameState {
 }
 
 export function usePotion(s: GameState, kind: PotionKind): GameState {
-  if (s.potions[kind] <= 0) return s;
-  if (kind === "heavenly" || kind === "oblivion") {
+  if ((s.potions[kind] ?? 0) <= 0) return s;
+  const potions = { ...s.potions, [kind]: s.potions[kind] - 1 };
+  if (isOneRollPotion(kind)) {
     if (s.oneRollPotion) return s;
-    return { ...s, potions: { ...s.potions, [kind]: s.potions[kind] - 1 }, oneRollPotion: kind };
+    return { ...s, potions, oneRollPotion: kind };
   }
-  return {
-    ...s,
-    potions: { ...s.potions, [kind]: s.potions[kind] - 1 },
-    effects: { ...s.effects, [kind]: s.effects[kind] + POTIONS[kind].durationMs },
-  };
+  return { ...s, potions, effects: { ...s.effects, [kind]: s.effects[kind] + POTIONS[kind].durationMs } };
 }
 
 /** Consume at roll start, never at reveal, so arming during a cutscene affects the next roll. */
@@ -267,20 +316,54 @@ export function consumeRollPotion(s: GameState): GameState {
   return s.oneRollPotion ? { ...s, oneRollPotion: null } : s;
 }
 
-/** Among naturally falling bottles: Heavenly 0.5%, Oblivion 0.05%. */
+/**
+ * Falling bottle odds: Oblivion 0.05%, Heavenly 0.5%, Lucky III 2.5%, Speed III 2.5%,
+ * Lucky II 8%, Speed II 8%, and the rest split between the base Lucky and Speed potions.
+ */
 export function randomPotion(rng: () => number = Math.random): PotionKind {
   const n = rng();
   if (n < 0.0005) return "oblivion";
   if (n < 0.0055) return "heavenly";
-  return n < 0.50275 ? "luck" : "speed";
+  if (n < 0.4) return "luck";
+  if (n < 0.79) return "speed";
+  if (n < 0.87) return "luck2";
+  if (n < 0.95) return "speed2";
+  if (n < 0.975) return "luck3";
+  return "speed3";
 }
 
 export function tickEffects(s: GameState, ms: number): GameState {
-  if (s.effects.luck <= 0 && s.effects.speed <= 0) return s;
-  return {
-    ...s,
-    effects: { luck: Math.max(0, s.effects.luck - ms), speed: Math.max(0, s.effects.speed - ms) },
-  };
+  let running = false;
+  const effects = { ...s.effects };
+  for (const k of Object.keys(effects) as TimedPotionKind[]) {
+    if (effects[k] > 0) {
+      effects[k] = Math.max(0, effects[k] - ms);
+      running = true;
+    }
+  }
+  return running ? { ...s, effects } : s;
+}
+
+/** Only known potion ids survive a save load, so old or edited saves cannot add junk. */
+function potionsFrom(value: unknown): Record<PotionKind, number> {
+  const out = { ...initialState().potions };
+  if (!value || typeof value !== "object") return out;
+  for (const k of POTION_ORDER) {
+    const n = Number((value as Record<string, unknown>)[k]);
+    out[k] = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
+  return out;
+}
+
+function effectsFrom(value: unknown): Record<TimedPotionKind, number> {
+  const out = { ...initialState().effects };
+  if (!value || typeof value !== "object") return out;
+  for (const k of POTION_ORDER) {
+    if (isOneRollPotion(k)) continue;
+    const n = Number((value as Record<string, unknown>)[k]);
+    out[k] = Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  return out;
 }
 
 export function unlockQuickRoll(s: GameState): GameState {
@@ -327,8 +410,8 @@ export function loadState(): GameState {
       ...base,
       ...parsed,
       biome: getBiome(typeof parsed.biome === "string" ? parsed.biome : "void").id,
-      potions: { ...base.potions, ...parsed.potions },
-      effects: { ...base.effects, ...parsed.effects },
+      potions: potionsFrom(parsed.potions),
+      effects: effectsFrom(parsed.effects),
       oneRollPotion: parsed.oneRollPotion === "heavenly" || parsed.oneRollPotion === "oblivion" ? parsed.oneRollPotion : null,
       receivedGifts: Array.isArray(parsed.receivedGifts) ? parsed.receivedGifts.filter((id): id is string => typeof id === "string").slice(-100) : [],
       traits: parsed.traits && typeof parsed.traits === "object" ? parsed.traits : {},
