@@ -1,4 +1,4 @@
-import { Archive, BookOpen, ChevronDown, ChevronUp, Clover, CloudLightning, Coins, FlaskConical, GitMerge, Globe, Hammer, List, Sparkles, Trash2, Zap } from "lucide-react";
+import { Archive, BookOpen, ChevronDown, ChevronUp, Clover, CloudLightning, Coins, FlaskConical, GitMerge, Globe, Hammer, List, ShoppingBag, Sparkles, Trash2, Zap } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { getAura } from "@/game/auras";
 import { GEAR_BY_ID } from "@/game/gears";
@@ -21,7 +21,7 @@ import { getBiome } from "@/game/biomes";
 import { availablePoints } from "@/game/skills";
 import { auraVar, fmt, mmss, mult } from "./util";
 
-export type MenuId = "storage" | "collection" | "craft" | "fusion" | "skills" | "biomes" | "potions" | "autodelete" | "settings";
+export type MenuId = "storage" | "collection" | "craft" | "fusion" | "skills" | "biomes" | "potions" | "merchant" | "autodelete" | "settings";
 
 const CHAT_TONE: Record<ChatMsg["kind"], string> = {
   info: "text-chat-info",
@@ -56,7 +56,7 @@ const MENU: { id: MenuId; label: string; icon: typeof Archive }[] = [
   { id: "settings", label: "Settings", icon: List },
 ];
 
-export function SideMenu({ onOpen, potionCount }: { onOpen: (m: MenuId) => void; potionCount: number }) {
+export function SideMenu({ onOpen, potionCount, merchantOpen }: { onOpen: (m: MenuId) => void; potionCount: number; merchantOpen?: boolean }) {
   return (
     <nav className="absolute left-3 top-3 z-10 flex max-h-[calc(100dvh-16rem)] flex-col gap-1.5 overflow-y-auto">
       {MENU.map(({ id, label, icon: Icon }) => (
@@ -76,6 +76,17 @@ export function SideMenu({ onOpen, potionCount }: { onOpen: (m: MenuId) => void;
           )}
         </button>
       ))}
+      {merchantOpen && (
+        <button
+          type="button"
+          title="Mystery Traveller"
+          aria-label="Mystery Traveller"
+          onClick={() => onOpen("merchant")}
+          className="panel panel-button relative flex h-8 w-8 shrink-0 items-center justify-center ring-1 ring-stat-coin sm:h-9 sm:w-9 lg:h-10 lg:w-10"
+        >
+          <ShoppingBag className="h-6 w-6 animate-pulse text-stat-coin" strokeWidth={2.2} />
+        </button>
+      )}
     </nav>
   );
 }
