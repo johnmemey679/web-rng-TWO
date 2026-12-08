@@ -23,6 +23,7 @@ describe("global rare rolls", () => {
     expect(top).toEqual([
       "Apex of All",
       "The Unwritten",
+      "Genesis Prime",
       "Infinite Dawn",
       "Zenith Prime",
       "Finality",
@@ -30,7 +31,6 @@ describe("global rare rolls", () => {
       "Astral Apex",
       "Omni",
       "Endless Night",
-      "Godspeed",
     ]);
     expect(top.every((name) => isGlobalRoll(byName(name)))).toBe(true);
   });
