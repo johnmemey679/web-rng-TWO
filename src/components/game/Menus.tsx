@@ -352,12 +352,33 @@ function AutoDeleteMenu({ state, mutate }: { state: GameState; mutate: Mutate })
   );
 }
 
-function SettingsMenu({ state, mutate, onClose }: { state: GameState; mutate: Mutate; onClose: () => void }) {
+function SettingsMenu({
+  state,
+  mutate,
+  onClose,
+  onAdminUnlock,
+}: {
+  state: GameState;
+  mutate: Mutate;
+  onClose: () => void;
+  onAdminUnlock: (code: string) => Promise<boolean>;
+}) {
   const [name, setName] = useState(state.playerName);
   const [confirm, setConfirm] = useState(false);
+  const [adminInput, setAdminInput] = useState("");
+  const [adminState, setAdminState] = useState<"idle" | "busy" | "bad">("idle");
   const [cut, setCut] = useState(state.skipCutscenesBelow > 0 ? String(state.skipCutscenesBelow) : "");
   const cutLimit = state.skipCutscenesBelow;
   const cutDraft = Math.max(0, Math.floor(Number(cut) || 0));
+
+  const submitAdmin = async () => {
+    setAdminState("busy");
+    const ok = await onAdminUnlock(adminInput);
+    if (!ok) return setAdminState("bad");
+    setAdminInput("");
+    setAdminState("idle");
+    onClose();
+  };
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 border-b border-panel-line pb-4">
@@ -446,6 +467,34 @@ function SettingsMenu({ state, mutate, onClose }: { state: GameState; mutate: Mu
           )}
         </div>
       </div>
+      <div className="flex flex-col gap-1.5 border-t border-panel-line pt-4">
+        <span className="text-sm font-semibold">Admin panel</span>
+        <p className="text-sm text-panel-muted">
+          Enter the admin code to control luck, roll speed, weather, potion storms and gifts for everyone playing.
+        </p>
+        <div className="flex gap-2">
+          <input
+            type="password"
+            aria-label="Admin code"
+            autoComplete="off"
+            value={adminInput}
+            onChange={(e) => {
+              setAdminInput(e.target.value);
+              setAdminState("idle");
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void submitAdmin();
+            }}
+            placeholder="Admin code"
+            className="panel h-9 min-w-0 flex-1 px-3 text-sm outline-none focus:ring-1 focus:ring-ring"
+          />
+          <ActionButton disabled={adminState === "busy" || !adminInput.trim()} onClick={() => void submitAdmin()}>
+            {adminState === "busy" ? "Checking..." : "Unlock"}
+          </ActionButton>
+        </div>
+        {adminState === "bad" && <p className="text-sm font-bold text-destructive">Wrong admin code</p>}
+        <p className="text-xs text-panel-muted">Default code: auraadmin — set the ADMIN_CODE environment variable to change it.</p>
+      </div>
       <p className="text-xs text-panel-muted">Tip: press Space to roll.</p>
     </div>
   );
@@ -462,7 +511,21 @@ const TITLES: Record<MenuId, string> = {
   settings: "Settings",
 };
 
-export function MenuModal({ menu, state, mutate, onClose, rolling }: { menu: MenuId; state: GameState; mutate: Mutate; onClose: () => void; rolling: boolean }) {
+export function MenuModal({
+  menu,
+  state,
+  mutate,
+  onClose,
+  rolling,
+  onAdminUnlock,
+}: {
+  menu: MenuId;
+  state: GameState;
+  mutate: Mutate;
+  onClose: () => void;
+  rolling: boolean;
+  onAdminUnlock: (code: string) => Promise<boolean>;
+}) {
   return (
     <GameModal title={TITLES[menu]} onClose={onClose}>
       {menu === "storage" && <StorageMenu state={state} mutate={mutate} />}
@@ -472,7 +535,9 @@ export function MenuModal({ menu, state, mutate, onClose, rolling }: { menu: Men
       {menu === "biomes" && <BiomesMenu state={state} mutate={mutate} rolling={rolling} onClose={onClose} />}
       {menu === "potions" && <PotionsMenu state={state} mutate={mutate} />}
       {menu === "autodelete" && <AutoDeleteMenu state={state} mutate={mutate} />}
-      {menu === "settings" && <SettingsMenu state={state} mutate={mutate} onClose={onClose} />}
+      {menu === "settings" && (
+        <SettingsMenu state={state} mutate={mutate} onClose={onClose} onAdminUnlock={onAdminUnlock} />
+      )}
     </GameModal>
   );
 }
