@@ -60,10 +60,13 @@ export function activePotionBonus(s: GameState, icon: "luck" | "speed"): number 
 
 /** Timed potions currently running, weakest first, for the HUD. */
 export function activePotions(s: GameState): { kind: TimedPotionKind; remainingMs: number }[] {
-  return POTION_ORDER.filter((k): k is TimedPotionKind => !isOneRollPotion(k) && (s.effects[k] ?? 0) > 0).map((k) => ({
-    kind: k,
-    remainingMs: s.effects[k],
-  }));
+  const running: { kind: TimedPotionKind; remainingMs: number }[] = [];
+  for (const k of POTION_ORDER) {
+    if (isOneRollPotion(k)) continue;
+    const remainingMs = s.effects[k] ?? 0;
+    if (remainingMs > 0) running.push({ kind: k, remainingMs });
+  }
+  return running;
 }
 
 /** Potions the player owns (count above zero). Empty potions are hidden from the inventory. */
