@@ -99,6 +99,12 @@ export function GameScreen() {
     return () => window.removeEventListener("keydown", onKey);
   }, [menu, adminOpen, state.autoRoll, game]);
 
+  // The traveller's visit is shared: when the timer ends, the shop closes itself.
+  const merchantOpen = game.live.merchant.open;
+  useEffect(() => {
+    if (menu === "merchant" && !merchantOpen) setMenu(null);
+  }, [menu, merchantOpen]);
+
   const fxActive = roll.phase === "cutscene" || roll.phase === "reveal";
   const shake = roll.phase === "reveal" && (roll.tier === "mythic" || roll.tier === "legendary");
 
@@ -111,7 +117,7 @@ export function GameScreen() {
       <RollDisplay roll={roll} biome={state.biome} hasRolled={state.rolls > 0 && !!roll.aura} />
       <FallingPotions drops={game.drops} onGrab={game.grabDrop} />
       <ChatFeed chat={game.chat} />
-      <SideMenu onOpen={(id) => { if (id === "fusion" || id === "biomes") game.setAutoRoll(false); setMenu(id); }} potionCount={Object.values(state.potions).reduce((sum, n) => sum + n, 0)} />
+      <SideMenu onOpen={(id) => { if (id === "fusion" || id === "biomes") game.setAutoRoll(false); setMenu(id); }} potionCount={Object.values(state.potions).reduce((sum, n) => sum + n, 0)} merchantOpen={merchantOpen} />
       <ProfilePanel state={state} />
       <StatusBlock state={state} live={game.live} />
       <RollControls state={state} phase={roll.phase} onRoll={game.startRoll} onAuto={game.setAutoRoll} onQuick={onQuick} />
@@ -121,7 +127,7 @@ export function GameScreen() {
         <Cutscene key={roll.id} auraId={roll.aura.id} tier={roll.tier} chance={roll.aura.chance} color={roll.aura.color} theme={roll.aura.theme} finale={roll.aura.finale} durationMs={roll.cutMs} soundVolume={state.soundEnabled ? state.soundVolume : 0} />
       )}
       {adminOpen && adminCode && <AdminPanel code={adminCode} defaultCode={adminDefault} live={game.live} onClose={() => setAdminOpen(false)} />}
-      {menu && <MenuModal menu={menu} state={state} mutate={mutate} rolling={roll.phase !== "idle"} onAdminUnlock={unlockAdmin} onClose={() => setMenu(null)} />}
+      {menu && <MenuModal menu={menu} state={state} mutate={mutate} rolling={roll.phase !== "idle"} merchant={game.live.merchant} onAdminUnlock={unlockAdmin} onClose={() => setMenu(null)} />}
     </main>
   );
 }
