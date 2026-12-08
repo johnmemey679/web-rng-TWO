@@ -57,7 +57,17 @@ const num = (v: string, fallback: number) => {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 };
 
-export function AdminPanel({ code, live, onClose }: { code: string; live: LiveServer; onClose: () => void }) {
+export function AdminPanel({
+  code,
+  defaultCode,
+  live,
+  onClose,
+}: {
+  code: string;
+  defaultCode?: boolean;
+  live: LiveServer;
+  onClose: () => void;
+}) {
   const send = useServerFn(adminCommand);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -219,7 +229,13 @@ export function AdminPanel({ code, live, onClose }: { code: string; live: LiveSe
         </div>
 
         <footer className="adm-foot adm-title min-h-8 px-3 py-1.5 text-xs" role="status">
-          {note ? <span className={note.ok ? "text-adm-ok" : "text-adm-bad"}>{note.text}</span> : <span className="opacity-70">Everything here affects every player online.</span>}
+          {note ? (
+            <span className={note.ok ? "text-adm-ok" : "text-adm-bad"}>{note.text}</span>
+          ) : defaultCode ? (
+            <span className="opacity-70">Default admin code in use — set ADMIN_CODE to change it.</span>
+          ) : (
+            <span className="opacity-70">Everything here affects every player online.</span>
+          )}
         </footer>
       </div>
     </div>
