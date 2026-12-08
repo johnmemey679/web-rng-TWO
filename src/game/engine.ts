@@ -2,6 +2,7 @@ import { AURAS, BEYOND_FROM, BLACKOUT_CUTSCENE_MS, BLACKOUT_FROM, BLACKOUT_INTRO
 import { GEAR_BY_ID, type Gear } from "./gears";
 import type { Trait } from "./weather";
 import { biomeLuck, canRollInBiome, getBiome, type BiomeId } from "./biomes";
+import { NODE_BY_ID, SECRET_FROM, skillEffects } from "./skills";
 
 export const STARTING_SLOTS = 8;
 export const SLOTS_PER_UPGRADE = 1;
@@ -51,6 +52,10 @@ export interface GameState {
   soundVolume: number;
   /** auraId -> trait ids found on that aura during weathers. */
   traits: Record<string, string[]>;
+  /** ids of unlocked skill tree nodes. */
+  skills: string[];
+  /** lifetime fusion count, used by achievements. */
+  fusions: number;
 }
 
 export function initialState(): GameState {
@@ -78,6 +83,8 @@ export function initialState(): GameState {
     soundEnabled: true,
     soundVolume: 0.65,
     traits: {},
+    skills: [],
+    fusions: 0,
   };
 }
 
@@ -94,22 +101,30 @@ function equippedGears(s: GameState): Gear[] {
 export function getLuck(s: GameState, bonus = false, serverMult = 1): number {
   const gear = equippedGears(s).reduce((sum, g) => sum + g.luck, 0);
   const potion = s.effects.luck > 0 ? POTIONS.luck.bonus : 0;
-  return (1 + gear + potion) * (bonus ? BONUS_MULT : 1) * serverMult * (s.oneRollPotion ? POTIONS[s.oneRollPotion].bonus : 1);
+  const skill = skillEffects(s).luck;
+  return (1 + gear + potion + skill) * (bonus ? BONUS_MULT : 1) * serverMult * (s.oneRollPotion ? POTIONS[s.oneRollPotion].bonus : 1);
 }
 
 export function getSpeed(s: GameState, serverMult = 1): number {
   const gear = equippedGears(s).reduce((sum, g) => sum + g.speed, 0);
   const potion = s.effects.speed > 0 ? POTIONS.speed.bonus : 0;
-  return (1 + gear + potion) * serverMult;
+  const eff = skillEffects(s);
+  // Auto Flow only helps while auto-roll is running.
+  const auto = s.autoRoll ? eff.autoSpeed : 0;
+  return (1 + gear + potion + eff.speed + auto) * serverMult;
 }
 
 const RAREST_FIRST = [...AURAS].filter((a) => a.id !== COMMON.id && !a.fusionOnly).sort((a, b) => b.chance - a.chance);
 
-/** Rarest aura is checked first; each has luck / chance odds. Falls back to Common. */
-export function rollAura(luck: number, rng: () => number = Math.random, biome: BiomeId = "void"): Aura {
+/**
+ * Rarest aura is checked first; each has luck / chance odds. Falls back to Common.
+ * secretMult is the Secret Hunter skill boost, applied only to 1 in 1 billion+ auras.
+ */
+export function rollAura(luck: number, rng: () => number = Math.random, biome: BiomeId = "void", secretMult = 1): Aura {
   for (const aura of RAREST_FIRST) {
     if (!canRollInBiome(aura, biome)) continue;
-    if (rng() < luck * biomeLuck(aura, biome) / aura.chance) return aura;
+    const secret = aura.chance >= SECRET_FROM ? secretMult : 1;
+    if (rng() < (luck * biomeLuck(aura, biome) * secret) / aura.chance) return aura;
   }
   return COMMON;
 }
@@ -162,11 +177,14 @@ export interface RollResult {
 
 /** A weather trait multiplies the coins of this roll and sticks to the aura if it is stored. */
 export function applyRoll(s: GameState, aura: Aura, trait: Trait | null = null): RollResult {
-  const coins = coinsFor(aura) * (trait?.coinMult ?? 1);
+  const eff = skillEffects(s);
+  const firstTime = !s.discovered.includes(aura.id);
+  // Discovery Rewards pays more on a first find, Exclusive Collector more on biome auras.
+  const coinBonus = (firstTime ? 1 + eff.discoveryCoins : 1) * (aura.biomeOnly ? 1 + eff.exclusiveCoins : 1);
+  const coins = Math.round(coinsFor(aura) * (trait?.coinMult ?? 1) * coinBonus);
   const has = (s.storage[aura.id] ?? 0) > 0;
   const deleted = shouldAutoDelete(s, aura);
   const stored = !deleted && (has || usedSlots(s) < s.maxSlots);
-  const firstTime = !s.discovered.includes(aura.id);
   const storage = stored ? { ...s.storage, [aura.id]: (s.storage[aura.id] ?? 0) + 1 } : s.storage;
   const had = s.traits[aura.id] ?? [];
   const traits = stored && trait && !had.includes(trait.id) ? { ...s.traits, [aura.id]: [...had, trait.id] } : s.traits;
@@ -285,8 +303,9 @@ export function cutsceneDuration(tier: Tier, quick: boolean, chance = 0): number
   return (CUTSCENE_MS[tier] + (chance >= BEYOND_FROM ? BEYOND_EXTRA_MS : 0)) * (quick ? 0.6 : 1);
 }
 
-export function revealDuration(tier: Tier, speed: number): number {
-  return tier === "basic" ? REVEAL_MS.basic / speed : REVEAL_MS[tier];
+export function revealDuration(tier: Tier, speed: number, cooldown = 0): number {
+  const base = tier === "basic" ? REVEAL_MS.basic / speed : REVEAL_MS[tier];
+  return base * (1 - Math.min(0.8, Math.max(0, cooldown)));
 }
 
 /** Rarest discovered aura id, used as the default title. */
@@ -317,6 +336,10 @@ export function loadState(): GameState {
       skipCutscenesBelow: Number(parsed.skipCutscenesBelow) > 0 ? Math.floor(Number(parsed.skipCutscenesBelow)) : 0,
       soundEnabled: typeof parsed.soundEnabled === "boolean" ? parsed.soundEnabled : true,
       soundVolume: typeof parsed.soundVolume === "number" && Number.isFinite(parsed.soundVolume) ? Math.min(1, Math.max(0, parsed.soundVolume)) : 0.65,
+      skills: Array.isArray(parsed.skills)
+        ? parsed.skills.filter((id): id is string => typeof id === "string" && !!NODE_BY_ID[id])
+        : [],
+      fusions: Number.isFinite(Number(parsed.fusions)) ? Math.max(0, Math.floor(Number(parsed.fusions))) : 0,
     };
   } catch {
     return base;
