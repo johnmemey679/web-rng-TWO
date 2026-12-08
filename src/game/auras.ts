@@ -196,7 +196,9 @@ export const TIER_LABEL: Record<Tier, string> = {
 };
 
 /** Rarest first. Fusion-only auras are left out: nobody can roll them. */
-export const ROLLABLE_BY_RARITY: readonly Aura[] = AURAS.filter((a) => !a.fusionOnly);
+export const ROLLABLE_BY_RARITY: readonly Aura[] = AURAS.filter((a) => !a.fusionOnly).sort(
+  (a, b) => b.chance - a.chance,
+);
 
 /** How many of the rarest auras are announced to everyone in chat. */
 export const GLOBAL_TOP_N = 10;
