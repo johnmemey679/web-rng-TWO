@@ -67,9 +67,9 @@ describe("skill tree structure", () => {
   });
 
   it("requires prerequisites before advanced nodes", () => {
-    expect(NODE_BY_ID.lucky2.requires).toContain("lucky1");
-    expect(NODE_BY_ID.divine.requires).toContain("fortune");
-    expect(missingRequirements(initialState(), NODE_BY_ID.divine).length).toBeGreaterThan(0);
+    expect(NODE_BY_ID["lucky2"]!.requires).toContain("lucky1");
+    expect(NODE_BY_ID["divine"]!.requires).toContain("fortune");
+    expect(missingRequirements(initialState(), NODE_BY_ID["divine"]!).length).toBeGreaterThan(0);
   });
 });
 
@@ -116,7 +116,7 @@ describe("buying nodes", () => {
     const s = rich();
     expect(nodeState(s, "lucky2")).toBe("locked");
     expect(blockReason(s, "lucky2")).toMatch(/requires/i);
-    expect(blockReason(s, "lucky2")).toContain(NODE_BY_ID.lucky1.name);
+    expect(blockReason(s, "lucky2")).toContain(NODE_BY_ID["lucky1"]!.name);
     expect(buySkill(s, "lucky2").ok).toBe(false);
   });
 
@@ -216,13 +216,12 @@ describe("collection branch", () => {
   });
 
   it("shifts fusion odds toward the rarer outcome", () => {
-    const ids = [rollable[0].id, rollable[1].id];
+    const ids = [rollable[0]!.id, rollable[1]!.id];
     const plain = fusionPool(ids, 0);
     const biased = fusionPool(ids, 3);
+    const last = plain.outcomes.length - 1;
     expect(plain.outcomes.reduce((sum, o) => sum + o.percent, 0)).toBeCloseTo(100, 5);
-    expect(biased.outcomes[0].percent).toBeLessThan(plain.outcomes[0].percent);
-    expect(biased.outcomes[biased.outcomes.length - 1].percent).toBeGreaterThan(
-      plain.outcomes[plain.outcomes.length - 1].percent,
-    );
+    expect(biased.outcomes[0]!.percent).toBeLessThan(plain.outcomes[0]!.percent);
+    expect(biased.outcomes[last]!.percent).toBeGreaterThan(plain.outcomes[last]!.percent);
   });
 });
