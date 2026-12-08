@@ -264,7 +264,7 @@ export function nodesOf(branch: BranchId): SkillNode[] {
 }
 
 export function branchOf(id: BranchId): Branch {
-  return BRANCHES.find((b) => b.id === id) ?? BRANCHES[0];
+  return BRANCHES.find((b) => b.id === id) ?? BRANCHES[0]!;
 }
 
 /** Total cost of the whole tree, used by tests and the UI summary. */
