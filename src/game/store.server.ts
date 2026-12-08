@@ -1,4 +1,5 @@
-import { ADMIN_LIMITS, EMPTY_SERVER, type ServerState } from "./server";
+import { ADMIN_LIMITS, EMPTY_SERVER, readRares, type RareEvent, type ServerState } from "./server";
+import { GLOBAL_TOP_N, isGlobalRoll, oddsLabel, rarityRank, AURAS, type Aura } from "./auras";
 import { naturalDuration, pickNaturalWeather } from "./weather";
 import { validGift, type GiftEvent, type GiftReward } from "./gifts";
 
@@ -121,6 +122,77 @@ export function readServerState(): ServerState {
   const now = Date.now();
   const next = rotateWeather(current(), now);
   if (next !== current()) holder.__auraRngServerState = next;
+  return next;
+}
+
+/** How many rare rolls are kept for open games to pick up. */
+export const RARE_HISTORY = 12;
+/** The same player + aura twice this fast is one event, not two. */
+const RARE_DEDUPE_MS = 1500;
+/** Reporting is public, so a burst of reports is ignored instead of flooding the feed. */
+const RARE_RATE_WINDOW_MS = 10_000;
+const RARE_RATE_MAX = 30;
+let rareBucket = { start: 0, count: 0 };
+
+function rareRateOk(now: number): boolean {
+  if (now - rareBucket.start > RARE_RATE_WINDOW_MS) rareBucket = { start: now, count: 0 };
+  rareBucket.count += 1;
+  return rareBucket.count <= RARE_RATE_MAX;
+}
+
+/** What the browser says it rolled. The server decides whether it is rare enough. */
+export interface RollReport {
+  player?: unknown;
+  aura?: unknown;
+  chance?: unknown;
+}
+
+const cleanPlayer = (name: unknown) =>
+  String(name ?? "")
+    .replace(/[\u0000-\u001f<>]/g, "")
+    .trim()
+    .slice(0, 20) || "A player";
+
+/** The aura a report refers to: id first, then display name. Unknown names are refused. */
+function auraFrom(report: RollReport): Aura | null {
+  const key = String(report.aura ?? "").trim().toLowerCase();
+  if (!key) return null;
+  return AURAS.find((a) => a.id === key) ?? AURAS.find((a) => a.name.toLowerCase() === key) ?? null;
+}
+
+/**
+ * The global event for a roll, or null when it is not rare enough. Only the top 10 rarest
+ * auras and rolls at 1 in a quadrillion or rarer qualify.
+ */
+export function rareEventFor(s: ServerState, report: RollReport, now: number): RareEvent | null {
+  const aura = auraFrom(report);
+  if (!aura || !isGlobalRoll(aura)) return null;
+  const player = cleanPlayer(report.player);
+  const rares = s.rares ?? [];
+  const last = rares[rares.length - 1];
+  if (last && last.auraId === aura.id && last.player === player && now - last.at < RARE_DEDUPE_MS) return null;
+  const rank = rarityRank(aura);
+  return {
+    id: crypto.randomUUID(),
+    player,
+    auraId: aura.id,
+    aura: aura.name,
+    chance: aura.chance,
+    odds: oddsLabel(aura.chance),
+    rank: rank !== null && rank <= GLOBAL_TOP_N ? rank : null,
+    at: now,
+  };
+}
+
+/** Adds a player's rare roll to the shared feed and returns the state clients poll. */
+export function reportRoll(report: RollReport): ServerState {
+  const now = Date.now();
+  const s = readServerState();
+  if (!rareRateOk(now)) return s;
+  const event = rareEventFor(s, report ?? {}, now);
+  if (!event) return s;
+  const next: ServerState = { ...s, rares: [...readRares(s.rares), event].slice(-RARE_HISTORY) };
+  holder.__auraRngServerState = next;
   return next;
 }
 
