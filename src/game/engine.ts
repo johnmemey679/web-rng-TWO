@@ -53,7 +53,7 @@ export function activePotionBonus(s: GameState, icon: "luck" | "speed"): number 
   for (const k of POTION_ORDER) {
     const p = POTIONS[k];
     if (p.icon !== icon || p.durationMs === 0) continue;
-    if ((s.effects[k] ?? 0) > 0) best = Math.max(best, p.bonus);
+    if (effectRemaining(s, k) > 0) best = Math.max(best, p.bonus);
   }
   return best;
 }
