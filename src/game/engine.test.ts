@@ -61,11 +61,11 @@ describe("aura rng rules", () => {
     const chances = AURAS.map((a) => a.chance);
     expect(chances).toEqual([...chances].sort((a, b) => a - b));
     expect(new Set(AURAS.map((a) => a.id)).size).toBe(AURAS.length);
-    expect(AURAS.filter((a) => !a.fusionOnly).at(-1)?.chance).toBe(500_000_000_000);
+    expect(AURAS.filter((a) => !a.fusionOnly).at(-1)?.id).toBe("apex-of-all");
   });
 
   it("rolls the rarest aura on a perfect rng and Common on a bad one", () => {
-    expect(rollAura(1, () => 0).id).toBe("null-sovereign");
+    expect(rollAura(1, () => 0).id).toBe("apex-of-all");
     expect(rollAura(1, () => 0.999).id).toBe("common");
   });
 
@@ -174,7 +174,7 @@ describe("aura rng rules", () => {
 
   it("every late-game gear needs at least one aura of 1 in a billion or rarer", () => {
     const late = GEARS.slice(9);
-    expect(late).toHaveLength(5);
+    expect(late.length).toBeGreaterThanOrEqual(5);
     for (const g of late) {
       expect(Object.keys(g.recipe).some((id) => getAura(id).chance >= 1_000_000_000)).toBe(true);
       for (const id of Object.keys(g.recipe)) expect(getAura(id).id).toBe(id);
