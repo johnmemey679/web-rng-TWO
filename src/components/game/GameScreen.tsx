@@ -13,6 +13,8 @@ import { MenuModal } from "./Menus";
 import { RollDisplay } from "./RollDisplay";
 import { AnnouncementBanner, WeatherFX } from "./WeatherFX";
 
+const typedBuffer = { text: "", at: 0, busy: false };
+
 export function GameScreen() {
   const game = useGame();
   const { state, roll, mutate } = game;
@@ -37,7 +39,7 @@ export function GameScreen() {
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminDefault, setAdminDefault] = useState(false);
   const login = useServerFn(adminLogin);
-  const typed = useRef({ text: "", at: 0, busy: false });
+  const typed = useRef(typedBuffer);
 
   const unlockAdmin = useCallback(
     async (code: string) => {
@@ -82,8 +84,8 @@ export function GameScreen() {
         t.busy = false;
       });
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
   }, [unlockAdmin]);
 
   useEffect(() => {
