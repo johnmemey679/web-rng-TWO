@@ -11,6 +11,15 @@ const SHAPE: Record<string, string> = {
   glitchstorm: "wx-pixel",
   supernova: "wx-streak",
   voidstorm: "wx-rain",
+  rain: "wx-rain",
+  thunderstorm: "wx-rain",
+  acidrain: "wx-rain",
+  snowfall: "wx-mote",
+  blizzard: "wx-mote",
+  fog: "wx-mote",
+  heatwave: "wx-mote",
+  sandstorm: "wx-pixel",
+  meteor: "wx-streak",
 };
 
 /** Full-screen weather layer: a soft tint plus falling particles in the weather's colour. */
