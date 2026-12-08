@@ -24,6 +24,7 @@ import {
   type PotionKind,
 } from "@/game/engine";
 import { TRAIT_BY_ID } from "@/game/weather";
+import { SkillTreeMenu } from "./SkillTree";
 import type { MenuId } from "./Hud";
 import { auraVar, fmt, mmss } from "./util";
 import { FusionMenu } from "./FusionMenu";
@@ -505,6 +506,7 @@ const TITLES: Record<MenuId, string> = {
   collection: "Collection",
   craft: "Gear Crafting",
   fusion: "Aura Fusion",
+  skills: "Skill Tree",
   biomes: "Roll Dimensions",
   potions: "Potions",
   autodelete: "Auto Delete",
@@ -532,6 +534,7 @@ export function MenuModal({
       {menu === "collection" && <CollectionMenu state={state} mutate={mutate} />}
       {menu === "craft" && <CraftMenu state={state} mutate={mutate} />}
       {menu === "fusion" && <FusionMenu state={state} mutate={mutate} rolling={rolling} />}
+      {menu === "skills" && <SkillTreeMenu state={state} mutate={mutate} />}
       {menu === "biomes" && <BiomesMenu state={state} mutate={mutate} rolling={rolling} onClose={onClose} />}
       {menu === "potions" && <PotionsMenu state={state} mutate={mutate} />}
       {menu === "autodelete" && <AutoDeleteMenu state={state} mutate={mutate} />}
