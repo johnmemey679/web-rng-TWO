@@ -1,4 +1,5 @@
 import { readGifts, type GiftEvent } from "./gifts";
+import { weatherLuck } from "./weather";
 /** Shared state every player reads live. Only the admin panel (server-checked) can change it. */
 export interface ServerState {
   luckMult: number;
@@ -7,6 +8,12 @@ export interface ServerState {
   speedUntil: number | null;
   weather: string | null;
   weatherUntil: number | null;
+  /** True while the admin has started a weather by hand; natural rotation then waits. */
+  weatherPinned: boolean;
+  /** When on, biomes come and go on their own. */
+  weatherAuto: boolean;
+  /** Counts natural weather changes, so clients can tell one biome from the next. */
+  weatherSeq: number;
   announcement: string | null;
   announcementSeq: number;
   announcedAt: number | null;
@@ -23,6 +30,9 @@ export const EMPTY_SERVER: ServerState = {
   speedUntil: null,
   weather: null,
   weatherUntil: null,
+  weatherPinned: false,
+  weatherAuto: true,
+  weatherSeq: 0,
   announcement: null,
   announcementSeq: 0,
   announcedAt: null,
@@ -39,6 +49,9 @@ export interface ServerRow {
   speed_until: string | null;
   weather: string | null;
   weather_until: string | null;
+  weather_pinned?: boolean | null;
+  weather_auto?: boolean | null;
+  weather_seq?: number | string | null;
   announcement: string | null;
   announcement_seq: number | string;
   announced_at: string | null;
@@ -58,6 +71,9 @@ export function fromRow(r: ServerRow): ServerState {
     speedUntil: ms(r.speed_until),
     weather: r.weather,
     weatherUntil: ms(r.weather_until),
+    weatherPinned: r.weather_pinned === true,
+    weatherAuto: r.weather_auto !== false,
+    weatherSeq: Number(r.weather_seq) || 0,
     announcement: r.announcement,
     announcementSeq: Number(r.announcement_seq) || 0,
     announcedAt: ms(r.announced_at),
@@ -75,6 +91,9 @@ export interface LiveServer {
   speedLeft: number;
   weather: string | null;
   weatherLeft: number;
+  /** Luck the active weather adds on its own (1 = none). */
+  weatherLuck: number;
+  weatherAuto: boolean;
 }
 
 /** What is in effect right now: a boost or weather counts only until its end time. */
@@ -83,13 +102,17 @@ export function liveServer(s: ServerState, now: number): LiveServer {
   const luckLeft = left(s.luckUntil);
   const speedLeft = left(s.speedUntil);
   const weatherLeft = s.weather ? left(s.weatherUntil) : 0;
+  const activeWeather = weatherLeft > 0 ? s.weather : null;
+  const wLuck = weatherLuck(activeWeather);
   return {
-    luck: luckLeft > 0 ? s.luckMult : 1,
+    luck: (luckLeft > 0 ? s.luckMult : 1) * wLuck,
     luckLeft,
     speed: speedLeft > 0 ? s.speedMult : 1,
     speedLeft,
-    weather: weatherLeft > 0 ? s.weather : null,
+    weather: activeWeather,
     weatherLeft,
+    weatherLuck: wLuck,
+    weatherAuto: s.weatherAuto,
   };
 }
 
