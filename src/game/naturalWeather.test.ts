@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_SERVER, liveServer } from "./server";
-import { CALM_CHANCE, rotateWeather } from "./store.server";
+import { FIRST_GAP_MAX_MS, FIRST_GAP_MIN_MS, GAP_MAX_MS, GAP_MIN_MS, rotateWeather } from "./store.server";
 import { NATURAL_WEATHERS, WEATHER_BY_ID, naturalDuration, pickNaturalWeather, rollTrait, weatherLuck } from "./weather";
 
 const base = () => ({ ...EMPTY_SERVER, gifts: [] });
@@ -44,37 +44,48 @@ describe("natural biomes", () => {
     expect(liveServer(base(), 1_000).luck).toBe(1);
   });
 
-  it("starts a biome by itself when nothing is active", () => {
-    const started = rotateWeather(base(), 1_000, () => 0.9);
-    expect(started.weather).not.toBeNull();
-    expect(started.weatherPinned).toBe(false);
-    expect(started.weatherSeq).toBe(1);
-    expect(started.weatherUntil).toBeGreaterThan(1_000);
+  it("waits a calm stretch before the first biome on a fresh server", () => {
+    const waiting = rotateWeather(base(), 1_000, () => 0.5);
+    expect(waiting.weather).toBeNull();
+    expect(waiting.weatherUntil).toBeNull();
+    expect(waiting.weatherNextAt).not.toBeNull();
+    const wait = waiting.weatherNextAt! - 1_000;
+    expect(wait).toBeGreaterThanOrEqual(FIRST_GAP_MIN_MS);
+    expect(wait).toBeLessThanOrEqual(FIRST_GAP_MAX_MS);
   });
 
-  it("sometimes leaves a calm gap between biomes", () => {
-    const calm = rotateWeather(base(), 1_000, () => CALM_CHANCE - 0.01);
+  it("goes calm for about ten minutes after a biome ends instead of chaining another", () => {
+    const ended = { ...base(), weather: "rain", weatherUntil: 500, weatherSeq: 4 };
+    const calm = rotateWeather(ended, 1_000, () => 0.5);
     expect(calm.weather).toBeNull();
-    expect(calm.weatherUntil).toBeGreaterThan(1_000);
+    expect(calm.weatherUntil).toBeNull();
+    const wait = calm.weatherNextAt! - 1_000;
+    expect(wait).toBeGreaterThanOrEqual(GAP_MIN_MS);
+    expect(wait).toBeLessThanOrEqual(GAP_MAX_MS);
+    expect(wait).toBeGreaterThan(8 * 60_000);
   });
 
-  it("keeps an active biome and waits out a calm gap", () => {
-    const active = { ...base(), weather: "rain", weatherUntil: 5_000 };
-    expect(rotateWeather(active, 1_000, () => 0.9)).toBe(active);
-    const gap = { ...base(), weatherUntil: 5_000 };
-    expect(rotateWeather(gap, 1_000, () => 0.9)).toBe(gap);
+  it("stays calm until the scheduled time, then starts one biome", () => {
+    const waiting = { ...base(), weatherNextAt: 5_000, weatherSeq: 2 };
+    expect(rotateWeather(waiting, 1_000, () => 0.5)).toBe(waiting);
+    const due = rotateWeather(waiting, 5_001, () => 0.5);
+    expect(due.weather).not.toBeNull();
+    expect(due.weatherNextAt).toBeNull();
+    expect(due.weatherUntil!).toBeGreaterThan(5_001);
+    expect(due.weatherSeq).toBe(3);
   });
 
-  it("replaces an expired biome, and stops rotating when auto is off", () => {
-    const expired = { ...base(), weather: "rain", weatherUntil: 500 };
-    const next = rotateWeather(expired, 1_000, () => 0.9);
-    expect(next.weather).not.toBeNull();
-    expect(next.weather).not.toBe("rain");
-    expect(next.weatherSeq).toBe(1);
-    const off = { ...base(), weatherAuto: false };
-    const cleared = rotateWeather(off, 1_000, () => 0.9);
+  it("keeps an active biome", () => {
+    const active = { ...base(), weather: "rain", weatherUntil: 5_000, weatherSeq: 1 };
+    expect(rotateWeather(active, 1_000, () => 0.5)).toBe(active);
+  });
+
+  it("stops rotating when auto is off", () => {
+    const off = { ...base(), weatherAuto: false, weather: "rain", weatherUntil: 500, weatherNextAt: 9_000 };
+    const cleared = rotateWeather(off, 1_000, () => 0.5);
     expect(cleared.weather).toBeNull();
     expect(cleared.weatherUntil).toBeNull();
+    expect(cleared.weatherNextAt).toBeNull();
   });
 
   it("picks a weighted biome and a duration inside its range", () => {
