@@ -207,6 +207,10 @@ export function ProfilePanel({ state }: { state: GameState }) {
           {state.equipped.length ? state.equipped.map((g) => GEAR_BY_ID[g]?.name).join(", ") : "None"}
         </span>
       </div>
+      <div className="panel panel-strong flex justify-between px-3 py-1.5 text-sm font-semibold text-panel-muted">
+        <span>Skill points</span>
+        <span className="text-amber-300">{availablePoints(state)}</span>
+      </div>
         </>
       )}
     </aside>
