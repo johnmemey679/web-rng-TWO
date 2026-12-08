@@ -31,11 +31,35 @@ export function GameScreen() {
     mutate((s) => ({ ...s, quickRoll: !s.quickRoll }));
   }, [state.quickRollUnlocked, state.coins, mutate, game]);
 
-  // Secret admin code: type it anywhere, press Enter. It is checked on the server, never in the page.
+  // Secret admin code: type it anywhere and press Enter, or unlock from Settings.
+  // It is checked on the server, never in the page.
   const [adminCode, setAdminCode] = useState<string | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [adminDefault, setAdminDefault] = useState(false);
   const login = useServerFn(adminLogin);
   const typed = useRef({ text: "", at: 0, busy: false });
+
+  const unlockAdmin = useCallback(
+    async (code: string) => {
+      const clean = code.trim();
+      if (!clean) return false;
+      if (adminCode === clean) {
+        setAdminOpen(true);
+        return true;
+      }
+      try {
+        const r = await login({ data: { code: clean } });
+        if (!r.ok) return false;
+        setAdminCode(clean);
+        setAdminDefault(r.defaultCode);
+        setAdminOpen(true);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [adminCode, login],
+  );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -53,22 +77,14 @@ export function GameScreen() {
       t.text = "";
       if (code.length < 6 || t.busy) return;
       e.preventDefault();
-      if (adminCode === code) return setAdminOpen(true);
       t.busy = true;
-      login({ data: { code } })
-        .then((r) => {
-          if (!r.ok) return;
-          setAdminCode(code);
-          setAdminOpen(true);
-        })
-        .catch(() => {})
-        .finally(() => {
-          t.busy = false;
-        });
+      void unlockAdmin(code).finally(() => {
+        t.busy = false;
+      });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [adminCode, login]);
+  }, [unlockAdmin]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -102,8 +118,8 @@ export function GameScreen() {
       {roll.phase === "cutscene" && roll.aura && (
         <Cutscene key={roll.id} auraId={roll.aura.id} tier={roll.tier} chance={roll.aura.chance} color={roll.aura.color} theme={roll.aura.theme} finale={roll.aura.finale} durationMs={roll.cutMs} soundVolume={state.soundEnabled ? state.soundVolume : 0} />
       )}
-      {adminOpen && adminCode && <AdminPanel code={adminCode} live={game.live} onClose={() => setAdminOpen(false)} />}
-      {menu && <MenuModal menu={menu} state={state} mutate={mutate} rolling={roll.phase !== "idle"} onClose={() => setMenu(null)} />}
+      {adminOpen && adminCode && <AdminPanel code={adminCode} defaultCode={adminDefault} live={game.live} onClose={() => setAdminOpen(false)} />}
+      {menu && <MenuModal menu={menu} state={state} mutate={mutate} rolling={roll.phase !== "idle"} onAdminUnlock={unlockAdmin} onClose={() => setMenu(null)} />}
     </main>
   );
 }
