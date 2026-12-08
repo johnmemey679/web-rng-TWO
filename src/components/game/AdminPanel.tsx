@@ -187,8 +187,24 @@ export function AdminPanel({
           <div className="flex flex-col gap-2.5">
             <Box
               title="Weather"
-              right={<Btn tone="pink" disabled={busy || !weather} onClick={() => void run({ type: "weather", weather: null, minutes: 0 }, "Weather cleared")}>STOP</Btn>}
+              right={
+                <div className="flex gap-1.5">
+                  <Btn
+                    tone="green"
+                    disabled={busy}
+                    onClick={() => void run({ type: "weatherAuto", on: !live.weatherAuto }, live.weatherAuto ? "Natural weather off" : "Natural weather on")}
+                  >
+                    AUTO: {live.weatherAuto ? "ON" : "OFF"}
+                  </Btn>
+                  <Btn tone="pink" disabled={busy || !weather} onClick={() => void run({ type: "weather", weather: null, minutes: 0 }, "Weather cleared")}>STOP</Btn>
+                </div>
+              }
             >
+              <p className="adm-title mb-1 text-[10px] leading-tight opacity-80">
+                AUTO lets biomes come and go on their own: rain, thunderstorm, snow, fog, sandstorm, heatwave, blizzard, acid
+                rain, meteors. Each leaves its mutation on some rolls; thunderstorm, heatwave and meteors also bend luck.
+                Starting one by hand pauses the rotation until it ends.
+              </p>
               <Field label="MINUTES" value={weatherMin} onChange={setWeatherMin} max={4} />
               <div className="grid grid-cols-2 gap-1.5">
                 {WEATHERS.map((w, i) => (
@@ -222,7 +238,8 @@ export function AdminPanel({
               <ul className="adm-title flex flex-col gap-0.5 text-xs">
                 <li>LUCK: {live.luck > 1 ? `${mult(live.luck)} · ${mmss(live.luckLeft)}` : "OFF"}</li>
                 <li>ROLL SPEED: {live.speed > 1 ? `${mult(live.speed)} · ${mmss(live.speedLeft)}` : "OFF"}</li>
-                <li>WEATHER: {weather ? `${weather.name} · ${mmss(live.weatherLeft)}` : "CALM"}</li>
+                <li>WEATHER: {weather ? `${weather.name} · ${mmss(live.weatherLeft)}` : "CALM"}{live.weatherAuto ? " · AUTO" : ""}</li>
+                {live.weatherLuck > 1 && <li>WEATHER LUCK: {mult(live.weatherLuck)}</li>}
               </ul>
             </Box>
           </div>
