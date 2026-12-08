@@ -266,7 +266,7 @@ function CraftMenu({ state, mutate }: { state: GameState; mutate: Mutate }) {
   );
 }
 
-function PotionsMenu({ state, mutate }: { state: GameState; mutate: Mutate }) {
+export function PotionsMenu({ state, mutate }: { state: GameState; mutate: Mutate }) {
   const owned = ownedPotions(state);
   return (
     <>
