@@ -1,11 +1,15 @@
+import { Clover, Skull, Sparkles, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { POTIONS, POTION_ICON, POTION_TONE, buyMerchantPotion, type GameState } from "@/game/engine";
+import { POTIONS, POTION_TONE, buyMerchantPotion, type GameState } from "@/game/engine";
 import { buyBlocker, merchantBlurb, type LiveMerchant, type MerchantOffer } from "@/game/merchant";
 import { buyFromTraveller } from "@/game/state.functions";
 import { fmt, mmss } from "./util";
 
 type Mutate = (fn: (s: GameState) => GameState) => void;
+
+/** Same icon language as the potions menu, keyed by the potion's stat icon. */
+const ICONS = { luck: Clover, speed: Zap, heavenly: Sparkles, oblivion: Skull } as const;
 
 /**
  * The Mystery Traveller's shop. Stock and remaining units come from the shared server
@@ -75,7 +79,7 @@ export function MerchantShop({ state, mutate, merchant, onClose }: { state: Game
       {merchant.offers.map((offer) => {
         const stock = stockOf(offer);
         const blocker = buyBlocker({ ...offer, stock }, state.coins);
-        const Icon = POTION_ICON[offer.potion];
+        const Icon = ICONS[POTIONS[offer.potion].icon];
         const tone = POTION_TONE[offer.potion];
         return (
           <div key={offer.potion} className="panel flex items-center gap-3 p-2">
