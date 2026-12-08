@@ -1,5 +1,7 @@
 import { Check, Clover, FlaskConical, Minus, MoveRight, Trash2, Volume2, VolumeX, X, Zap, Sparkles, Skull } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import type { LiveMerchant } from "@/game/merchant";
+import { MerchantShop } from "./MerchantShop";
 import { AURAS, getAura, tierOf, TIER_LABEL } from "@/game/auras";
 import { GEARS } from "@/game/gears";
 import {
@@ -526,6 +528,7 @@ const TITLES: Record<MenuId, string> = {
   skills: "Skill Tree",
   biomes: "Roll Dimensions",
   potions: "Potions",
+  merchant: "Mystery Traveller",
   autodelete: "Auto Delete",
   settings: "Settings",
 };
@@ -536,6 +539,7 @@ export function MenuModal({
   mutate,
   onClose,
   rolling,
+  merchant,
   onAdminUnlock,
 }: {
   menu: MenuId;
@@ -543,6 +547,7 @@ export function MenuModal({
   mutate: Mutate;
   onClose: () => void;
   rolling: boolean;
+  merchant?: LiveMerchant;
   onAdminUnlock: (code: string) => Promise<boolean>;
 }) {
   return (
@@ -554,6 +559,7 @@ export function MenuModal({
       {menu === "skills" && <SkillTreeMenu state={state} mutate={mutate} />}
       {menu === "biomes" && <BiomesMenu state={state} mutate={mutate} rolling={rolling} onClose={onClose} />}
       {menu === "potions" && <PotionsMenu state={state} mutate={mutate} />}
+      {menu === "merchant" && merchant && <MerchantShop state={state} mutate={mutate} merchant={merchant} onClose={onClose} />}
       {menu === "autodelete" && <AutoDeleteMenu state={state} mutate={mutate} />}
       {menu === "settings" && (
         <SettingsMenu state={state} mutate={mutate} onClose={onClose} onAdminUnlock={onAdminUnlock} />
