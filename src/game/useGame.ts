@@ -215,12 +215,13 @@ export function useGame() {
     }
     if (live.weather !== (prev?.weather ?? null)) {
       const w = live.weather ? WEATHER_BY_ID[live.weather] : undefined;
-      say(
-        w
-          ? `[${w.name}]: ${w.blurb} ${Math.round(w.chance * 100)}% chance for ${w.trait.name} auras (x${w.trait.coinMult} coins).`
-          : "[Calm]: The weather has cleared.",
-        "info",
-      );
+      const luck = w?.luck && w.luck > 1 ? ` and ${w.luck}x luck` : "";
+      const effect = w
+        ? w.trait.mutation
+          ? `${Math.round(w.chance * 100)}% chance for the ${w.trait.name} mutation${luck}.`
+          : `${Math.round(w.chance * 100)}% chance for ${w.trait.name} auras (x${w.trait.coinMult} coins)${luck}.`
+        : "";
+      say(w ? `[${w.name}]: ${w.blurb} ${effect}` : "[Calm]: The weather has cleared.", "info");
     }
     seen.current = { ann: server.announcementSeq, storm: server.stormSeq, luck: live.luck, speed: live.speed, weather: live.weather };
   }, [ready, server, live.luck, live.speed, live.weather, say, later, spawnDrop]);
@@ -279,7 +280,14 @@ export function useGame() {
         } else if (result.firstTime && aura.chance >= 16) {
           say(`New aura discovered: ${aura.name} (1 in ${odds})`, "info");
         }
-        if (trait) say(`${trait.name} ${aura.name}! x${trait.coinMult} coins (+${result.coins})`, "potion");
+        if (trait) {
+          say(
+            trait.mutation
+              ? `${trait.name} mutation on ${aura.name}!`
+              : `${trait.name} ${aura.name}! x${trait.coinMult} coins (+${result.coins})`,
+            "potion",
+          );
+        }
         if (!result.stored && !result.deleted) say(`Storage full! ${aura.name} was lost. Buy more slots in Storage.`, "warn");
 
         later(revealDuration(tier, speed), () => {
