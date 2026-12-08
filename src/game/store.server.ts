@@ -67,31 +67,51 @@ const clamp = (v: unknown, min: number, max: number) => {
 
 const until = (minutes: number) => Date.now() + minutes * 60_000;
 
-/** Chance that a biome ends into a calm gap instead of another biome. */
-export const CALM_CHANCE = 0.3;
-const CALM_MIN_MS = 40_000;
-const CALM_MAX_MS = 130_000;
+/**
+ * Biomes are meant to be occasional: after every one ends there is a long calm stretch
+ * before the next one is due. Timings are in ms.
+ */
+export const GAP_MIN_MS = 9 * 60_000;
+export const GAP_MAX_MS = 13 * 60_000;
+/** The first biome on a brand new server arrives sooner so it is not invisible for long. */
+export const FIRST_GAP_MIN_MS = 2 * 60_000;
+export const FIRST_GAP_MAX_MS = 4 * 60_000;
+
+/** How long to stay calm before the next biome starts. */
+export function gapFor(s: ServerState, rng: () => number = Math.random): number {
+  const first = s.weatherSeq === 0;
+  const min = first ? FIRST_GAP_MIN_MS : GAP_MIN_MS;
+  const max = first ? FIRST_GAP_MAX_MS : GAP_MAX_MS;
+  return Math.round(min + rng() * (max - min));
+}
 
 /**
- * Natural biomes: when nothing is active and auto weather is on, a new biome (or a calm gap)
- * starts. Pure, so the rotation can be tested without a running server.
+ * Natural biomes: a biome runs for about two minutes, then everything goes calm for a long
+ * while (weatherNextAt) before the next one starts. Pure, so it can be tested without a server.
  */
 export function rotateWeather(s: ServerState, now: number, rng: () => number = Math.random): ServerState {
   const active = !!s.weather && !!s.weatherUntil && s.weatherUntil > now;
   if (active) return s;
-  const inCalmGap = !!s.weatherUntil && s.weatherUntil > now;
-  const cleared = s.weather ? { ...s, weather: null, weatherUntil: null } : s;
-  if (!s.weatherAuto) return cleared;
-  if (inCalmGap) return cleared;
-  if (rng() < CALM_CHANCE) {
-    const calm = Math.round(CALM_MIN_MS + rng() * (CALM_MAX_MS - CALM_MIN_MS));
-    return { ...cleared, weather: null, weatherUntil: now + calm, weatherPinned: false, weatherSeq: s.weatherSeq + 1 };
+
+  // A biome that ran out just ended: clear it before scheduling the calm stretch.
+  const cleared: ServerState = s.weather
+    ? { ...s, weather: null, weatherUntil: null, weatherPinned: false, weatherNextAt: null }
+    : s;
+  if (!s.weatherAuto) return cleared.weatherNextAt === null ? cleared : { ...cleared, weatherNextAt: null };
+
+  const due = cleared.weatherNextAt;
+  if (due === null) {
+    // Nothing scheduled yet: wait a long, calm while instead of chaining another biome.
+    return { ...cleared, weather: null, weatherUntil: null, weatherPinned: false, weatherNextAt: now + gapFor(cleared, rng) };
   }
+  if (due > now) return cleared;
+
   const w = pickNaturalWeather(rng);
   return {
     ...cleared,
     weather: w.id,
     weatherUntil: now + naturalDuration(w, rng),
+    weatherNextAt: null,
     weatherPinned: false,
     weatherSeq: s.weatherSeq + 1,
   };
@@ -127,12 +147,12 @@ export function applyCommand(cmd: AdminCommand): CommandResult {
       const minutes = clamp(cmd.minutes, 0, ADMIN_LIMITS.minutes);
       const id = typeof cmd.weather === "string" ? cmd.weather : null;
       const on = !!id && minutes > 0;
-      commit({ weather: on ? id : null, weatherUntil: on ? until(minutes) : null, weatherPinned: on });
+      commit({ weather: on ? id : null, weatherUntil: on ? until(minutes) : null, weatherNextAt: null, weatherPinned: on });
       return { ok: true };
     }
     case "weatherAuto": {
       const on = cmd.on === true;
-      commit({ weatherAuto: on, ...(on ? {} : { weather: null, weatherUntil: null, weatherPinned: false }) });
+      commit({ weatherAuto: on, ...(on ? {} : { weather: null, weatherUntil: null, weatherNextAt: null, weatherPinned: false }) });
       return { ok: true };
     }
     case "announce": {
@@ -157,6 +177,7 @@ export function applyCommand(cmd: AdminCommand): CommandResult {
         speedUntil: null,
         weather: null,
         weatherUntil: null,
+        weatherNextAt: null,
         weatherPinned: false,
       });
       return { ok: true };
