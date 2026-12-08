@@ -74,7 +74,7 @@ describe("expanded aura catalogue (150 new auras)", () => {
   });
 
   it("spreads the new auras over every rarity band", () => {
-    const bands = [
+    const bands: readonly (readonly [number, number])[] = [
       [1, 100],
       [100, 1_000],
       [1_000, 100_000],
