@@ -263,7 +263,7 @@ export function useGame() {
     const s = stateRef.current;
     const bonus = isBonusRoll(s.rolls);
     const sv = liveRef.current;
-    const aura = rollAura(getLuck(s, bonus, sv.luck), Math.random, s.biome);
+    const aura = rollAura(getLuck(s, bonus, sv.luck), Math.random, s.biome, secretOdds(s));
     const consumed = consumeRollPotion(s);
     if (consumed !== s) {
       stateRef.current = consumed;
@@ -314,7 +314,7 @@ export function useGame() {
         }
         if (!result.stored && !result.deleted) say(`Storage full! ${aura.name} was lost. Buy more slots in Storage.`, "warn");
 
-        later(revealDuration(tier, speed), () => {
+        later(revealDuration(tier, speed, skillEffects(s).cooldown), () => {
           phaseRef.current = "idle";
           setRoll((r) => ({ ...r, phase: "idle" }));
           if (stateRef.current.autoRoll) startRollRef.current();
