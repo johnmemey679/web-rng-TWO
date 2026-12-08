@@ -7,6 +7,7 @@ import {
   POTIONS,
   POTION_TONE,
   QUICK_ROLL_COST,
+  activePotions,
   bestAura,
   getLuck,
   getSpeed,
@@ -218,23 +219,29 @@ export function ProfilePanel({ state }: { state: GameState }) {
 }
 
 export function EffectsBar({ state, live }: { state: GameState; live: LiveServer }) {
-  const items: { key: string; icon: ReactNode; label: string; tone: string }[] = [];
+  const items: { key: string; title: string; icon: ReactNode; label: string; tone: string }[] = [];
   const weather = live.weather ? WEATHER_BY_ID[live.weather] : undefined;
   if (live.luck > 1)
-    items.push({ key: `Server luck ${mult(live.luck)}`, icon: <Globe className="h-5 w-5" />, label: mmss(live.luckLeft), tone: "text-stat-luck" });
+    items.push({ key: "server-luck", title: `Server luck ${mult(live.luck)}`, icon: <Globe className="h-5 w-5" />, label: mmss(live.luckLeft), tone: "text-stat-luck" });
   if (live.speed > 1)
-    items.push({ key: `Server roll speed ${mult(live.speed)}`, icon: <Globe className="h-5 w-5" />, label: mmss(live.speedLeft), tone: "text-stat-speed" });
+    items.push({ key: "server-speed", title: `Server roll speed ${mult(live.speed)}`, icon: <Globe className="h-5 w-5" />, label: mmss(live.speedLeft), tone: "text-stat-speed" });
   if (weather)
-    items.push({ key: `${weather.name} weather`, icon: <CloudLightning className="h-5 w-5" />, label: mmss(live.weatherLeft), tone: "text-chat-warn" });
+    items.push({ key: "weather", title: `${weather.name} weather`, icon: <CloudLightning className="h-5 w-5" />, label: mmss(live.weatherLeft), tone: "text-chat-warn" });
   if (!weather && live.weatherNextLeft > 0)
-    items.push({ key: "next biome", icon: <CloudLightning className="h-5 w-5" />, label: mmss(live.weatherNextLeft), tone: "text-muted-foreground" });
-  if (state.effects.luck > 0)
-    items.push({ key: "luck", icon: <Clover className="h-5 w-5" />, label: mmss(state.effects.luck), tone: "text-potion-luck" });
-  if (state.effects.speed > 0)
-    items.push({ key: "speed", icon: <Zap className="h-5 w-5" />, label: mmss(state.effects.speed), tone: "text-potion-speed" });
+    items.push({ key: "next-biome", title: "next biome", icon: <CloudLightning className="h-5 w-5" />, label: mmss(live.weatherNextLeft), tone: "text-muted-foreground" });
+  for (const p of activePotions(state)) {
+    const def = POTIONS[p.kind];
+    items.push({
+      key: p.kind,
+      title: `${def.name} · +${Math.round(def.bonus * 100)}% ${def.icon === "luck" ? "luck" : "roll speed"}`,
+      icon: def.icon === "luck" ? <Clover className="h-5 w-5" /> : <Zap className="h-5 w-5" />,
+      label: mmss(p.remainingMs),
+      tone: POTION_TONE[p.kind],
+    });
+  }
   for (const id of state.equipped) {
     const g = GEAR_BY_ID[id];
-    if (g) items.push({ key: id, icon: <Hammer className="h-5 w-5" />, label: g.name.split(" ")[0] ?? "", tone: "text-stat-coin" });
+    if (g) items.push({ key: `gear-${id}`, title: g.name, icon: <Hammer className="h-5 w-5" />, label: g.name.split(" ")[0] ?? "", tone: "text-stat-coin" });
   }
   if (!items.length) return null;
   return (
@@ -242,7 +249,7 @@ export function EffectsBar({ state, live }: { state: GameState; live: LiveServer
       {items.map((it) => (
         <div
           key={it.key}
-          title={it.key === "luck" ? POTIONS.luck.name : it.key === "speed" ? POTIONS.speed.name : GEAR_BY_ID[it.key]?.name ?? it.key}
+          title={it.title}
           className={`panel flex h-12 w-12 flex-col items-center justify-center ${it.tone}`}
         >
           {it.icon}
