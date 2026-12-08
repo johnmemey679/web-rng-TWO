@@ -1,4 +1,4 @@
-import { Archive, BookOpen, ChevronDown, ChevronUp, Clover, CloudLightning, Coins, FlaskConical, GitMerge, Globe, Hammer, List, Trash2, Zap } from "lucide-react";
+import { Archive, BookOpen, ChevronDown, ChevronUp, Clover, CloudLightning, Coins, FlaskConical, GitMerge, Globe, Hammer, List, Sparkles, Trash2, Zap } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { getAura } from "@/game/auras";
 import { GEAR_BY_ID } from "@/game/gears";
@@ -17,9 +17,10 @@ import type { LiveServer } from "@/game/server";
 import type { ChatMsg, RollPhase } from "@/game/useGame";
 import { WEATHER_BY_ID } from "@/game/weather";
 import { getBiome } from "@/game/biomes";
+import { availablePoints } from "@/game/skills";
 import { auraVar, fmt, mmss, mult } from "./util";
 
-export type MenuId = "storage" | "collection" | "craft" | "fusion" | "biomes" | "potions" | "autodelete" | "settings";
+export type MenuId = "storage" | "collection" | "craft" | "fusion" | "skills" | "biomes" | "potions" | "autodelete" | "settings";
 
 const CHAT_TONE: Record<ChatMsg["kind"], string> = {
   info: "text-chat-info",
@@ -47,6 +48,7 @@ const MENU: { id: MenuId; label: string; icon: typeof Archive }[] = [
   { id: "collection", label: "Collection", icon: BookOpen },
   { id: "craft", label: "Gear crafting", icon: Hammer },
   { id: "fusion", label: "Fusion", icon: GitMerge },
+  { id: "skills", label: "Skill tree", icon: Sparkles },
   { id: "biomes", label: "Roll Dimensions", icon: Globe },
   { id: "potions", label: "Potions", icon: FlaskConical },
   { id: "autodelete", label: "Auto delete", icon: Trash2 },
