@@ -229,11 +229,11 @@ export function useGame() {
       say(w ? `[${w.name}]: ${w.blurb} ${effect}` : "[Calm]: The weather has cleared. The next biome is a long way off.", "info");
     }
     // The Mystery Traveller's visit is shared, so everyone is told when they arrive or leave.
-    if (prev ? server.merchant.seq !== prev.merchant : fresh(server.merchant.until)) {
-      if (server.merchant.open) say("🌟 MYSTERY TRAVELLER HAS APPEARED!", "announce");
+    if (prev ? live.merchant.seq !== prev.merchant : fresh(live.merchant.nextInMs)) {
+      if (live.merchant.open) say("🌟 MYSTERY TRAVELLER HAS APPEARED!", "announce");
     }
-    if (prev?.merchantOpen && !server.merchant.open) say("THE MYSTERY TRAVELLER HAS LEFT!", "announce");
-    seen.current = { ann: server.announcementSeq, storm: server.stormSeq, luck: live.luck, speed: live.speed, weather: live.weather, merchant: server.merchant.seq, merchantOpen: server.merchant.open };
+    if (prev?.merchantOpen && !live.merchant.open) say("THE MYSTERY TRAVELLER HAS LEFT!", "announce");
+    seen.current = { ann: server.announcementSeq, storm: server.stormSeq, luck: live.luck, speed: live.speed, weather: live.weather, merchant: live.merchant.seq, merchantOpen: live.merchant.open };
   }, [ready, server, live.luck, live.speed, live.weather, say, later, spawnDrop]);
 
   // Rare rolls from any player show up in the shared chat feed for everyone.
