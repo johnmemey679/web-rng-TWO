@@ -73,7 +73,7 @@ describe("aura fusion", () => {
   });
   it("keeps all six fusion auras out of normal rolls", () => {
     expect(AURAS.filter((a) => a.fusionOnly)).toHaveLength(6);
-    expect(rollAura(1, () => 0).id).toBe("curse");
+    expect(rollAura(1, () => 0).id).toBe("apex-of-all");
     expect(rollAura(1, () => 0.999).id).toBe("common");
   });
   it("persists the fusion reward through the existing save", () => {
