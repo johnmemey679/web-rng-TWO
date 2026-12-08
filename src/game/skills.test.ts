@@ -20,6 +20,7 @@ import {
   availablePoints,
   blockReason,
   buySkill,
+  discoveryPoints,
   earnedPoints,
   missingRequirements,
   nodeState,
@@ -85,7 +86,7 @@ describe("skill points", () => {
     const one = { ...initialState(), discovered: [normalRare.id] };
     expect(earnedPoints(one)).toBe(1);
     const many = { ...initialState(), discovered: rare.map((a) => a.id) };
-    expect(earnedPoints(many)).toBe(DISCOVERY_POINT_CAP);
+    expect(discoveryPoints(many)).toBe(DISCOVERY_POINT_CAP);
   });
 
   it("pays for roll milestones and achievements", () => {
