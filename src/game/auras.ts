@@ -194,3 +194,42 @@ export const TIER_LABEL: Record<Tier, string> = {
   legendary: "Legendary",
   mythic: "Mythic",
 };
+
+/** Rarest first. Fusion-only auras are left out: nobody can roll them. */
+export const ROLLABLE_BY_RARITY: readonly Aura[] = AURAS.filter((a) => !a.fusionOnly);
+
+/** How many of the rarest auras are announced to everyone in chat. */
+export const GLOBAL_TOP_N = 10;
+/** A single roll at 1 in a quadrillion or rarer is announced even if the list grows. */
+export const GLOBAL_MIN_CHANCE = 1_000_000_000_000_000;
+
+/** 1-based place in the rarest-aura list, or null for fusion-only auras. */
+export function rarityRank(aura: Aura): number | null {
+  const i = ROLLABLE_BY_RARITY.findIndex((a) => a.id === aura.id);
+  return i < 0 ? null : i + 1;
+}
+
+/** True for the top 10 rarest auras and for anything 1 in a quadrillion or rarer. */
+export function isGlobalRoll(aura: Aura): boolean {
+  if (aura.chance >= GLOBAL_MIN_CHANCE) return true;
+  const rank = rarityRank(aura);
+  return rank !== null && rank <= GLOBAL_TOP_N;
+}
+
+const SCALES: readonly (readonly [number, string])[] = [
+  [1_000_000_000_000_000, "quadrillion"],
+  [1_000_000_000_000, "trillion"],
+  [1_000_000_000, "billion"],
+  [1_000_000, "million"],
+];
+
+/** "1 in 30 billion" for big odds, plain thousands separators for small ones. */
+export function oddsLabel(chance: number): string {
+  for (const [size, name] of SCALES) {
+    if (chance >= size) {
+      const n = Math.round((chance / size) * 100) / 100;
+      return `1 in ${n.toLocaleString("en-US")} ${name}`;
+    }
+  }
+  return `1 in ${Math.round(chance).toLocaleString("en-US")}`;
+}
