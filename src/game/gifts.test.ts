@@ -46,13 +46,13 @@ describe("one-roll mega potions", () => {
     expect(getLuck(consumeRollPotion(s))).toBe(1);
   });
   it("does not waste or stack another potion while one is armed", () => {
-    const s = usePotion({ ...initialState(), potions: { luck: 0, speed: 0, heavenly: 1, oblivion: 1 } }, "heavenly");
+    const s = usePotion({ ...initialState(), potions: { ...initialState().potions, heavenly: 1, oblivion: 1 } }, "heavenly");
     expect(usePotion(s, "oblivion")).toBe(s);
     expect(s.potions.oblivion).toBe(1);
   });
   it("persists an armed potion and migrates older saves", () => {
     localStorage.setItem("aura-rng-save-v1", JSON.stringify({ potions: { luck: 2, speed: 3 } }));
-    expect(loadState().potions).toEqual({ luck: 2, speed: 3, heavenly: 0, oblivion: 0 });
+    expect(loadState().potions).toEqual({ ...initialState().potions, luck: 2, speed: 3 });
     saveState(usePotion(collectPotion(initialState(), "oblivion"), "oblivion"));
     expect(loadState().oneRollPotion).toBe("oblivion");
   });
