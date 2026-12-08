@@ -173,12 +173,16 @@ describe("aura rng rules", () => {
   });
 
   it("every late-game gear needs at least one aura of 1 in a billion or rarer", () => {
-    const late = GEARS.slice(9);
-    expect(late.length).toBeGreaterThanOrEqual(5);
+    // Pinned by id: gears added later sit outside this original late-game block.
+    const late = ["chrono-gauntlet", "paradox-engine", "requiem-core", "omega-crown", "infinity-gauntlet"].map(
+      (id) => GEAR_BY_ID[id]!,
+    );
+    expect(late).toHaveLength(5);
     for (const g of late) {
       expect(Object.keys(g.recipe).some((id) => getAura(id).chance >= 1_000_000_000)).toBe(true);
-      for (const id of Object.keys(g.recipe)) expect(getAura(id).id).toBe(id);
     }
+    // Every gear, late or not, must only reference auras that exist.
+    for (const g of GEARS) for (const id of Object.keys(g.recipe)) expect(getAura(id).id).toBe(id);
     expect(GEAR_BY_ID["infinity-gauntlet"]?.recipe).toEqual({ infinity: 1, eternity: 1, omega: 1 });
   });
 
