@@ -493,7 +493,7 @@ function SettingsMenu({
           </ActionButton>
         </div>
         {adminState === "bad" && <p className="text-sm font-bold text-destructive">Wrong admin code</p>}
-        <p className="text-xs text-panel-muted">Default code: auraadmin — set the ADMIN_CODE environment variable to change it.</p>
+        <p className="text-xs text-panel-muted">The code is checked on the server. Set the ADMIN_CODE environment variable to change it.</p>
       </div>
       <p className="text-xs text-panel-muted">Tip: press Space to roll.</p>
     </div>
