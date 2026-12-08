@@ -89,10 +89,10 @@ describe("expanded aura catalogue (150 new auras)", () => {
   });
 
   it("gives the new rare auras a cutscene theme and the rarest ones a finale", () => {
-    for (const id of ["ember", "pyreking", "frost-monarch", "glitchking", "star-eidolon"]) {
+    for (const id of ["ember", "clover", "moonstone"]) {
       expect(getAura(id).theme).toBeUndefined();
     }
-    for (const id of ["pyreking", "frostmonarch", "glitchking", "star-eidolon", "void-apex"]) {
+    for (const id of ["pyreking", "frostmonarch", "glitchking", "star-eidolon", "void-apex", "sandstone"]) {
       expect(getAura(id).theme).toBeDefined();
     }
     for (const id of ["tempest-regent", "abyss-overlord", "solstice-prime", "plague-deity", "celestia", "genesis-prime"]) {
