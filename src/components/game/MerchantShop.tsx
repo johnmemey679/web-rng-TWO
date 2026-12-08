@@ -2,7 +2,8 @@ import { Clover, Skull, Sparkles, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { POTIONS, POTION_TONE, buyMerchantPotion, type GameState } from "@/game/engine";
-import { buyBlocker, merchantBlurb, type LiveMerchant, type MerchantOffer } from "@/game/merchant";
+import { buyBlocker, merchantBlurb, type MerchantOffer } from "@/game/merchant";
+import type { LiveMerchant } from "@/game/server";
 import { buyFromTraveller } from "@/game/state.functions";
 import { fmt, mmss } from "./util";
 
