@@ -59,8 +59,8 @@ describe("merchant stock", () => {
   it("never crowds a rare Heavenly roll off a full shelf", () => {
     const offers = rollMerchantStock(() => 0);
     expect(offers).toHaveLength(MERCHANT_MAX_OFFERS);
-    expect(offers[0].potion).toBe("heavenly");
-    expect(offers[0].stock).toBe(1);
+    expect(offers[0]!.potion).toBe("heavenly");
+    expect(offers[0]!.stock).toBe(1);
   });
 });
 
@@ -104,7 +104,7 @@ describe("buying from the traveller", () => {
     if (!result.ok) return;
     expect(result.price).toBe(400);
     expect(result.stock).toBe(1);
-    expect(result.visit.offers[0].stock).toBe(1);
+    expect(result.visit.offers[0]!.stock).toBe(1);
   });
 
   it("refuses a sold out, unknown or expired purchase", () => {
@@ -118,7 +118,7 @@ describe("buying from the traveller", () => {
   });
 
   it("blocks the button when the player is short on coins", () => {
-    const offer = openVisit().offers[0];
+    const offer = openVisit().offers[0]!;
     expect(buyBlocker(offer, 399)).toBe("Not enough coins");
     expect(buyBlocker(offer, 400)).toBeNull();
     expect(buyBlocker({ ...offer, stock: 0 }, 10_000)).toBe("Sold out");
