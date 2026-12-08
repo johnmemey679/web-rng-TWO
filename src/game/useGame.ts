@@ -28,6 +28,7 @@ import { rareMessage } from "./server";
 import { WEATHER_BY_ID, rollTrait, type Trait } from "./weather";
 import { unlockCutsceneAudio } from "./cutsceneAudio";
 import { giftLabel, receiveGift } from "./gifts";
+import { secretOdds, skillEffects } from "./skills";
 
 export type RollPhase = "idle" | "spinning" | "cutscene" | "reveal";
 
