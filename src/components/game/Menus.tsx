@@ -1,4 +1,4 @@
-import { Check, Clover, Minus, MoveRight, Trash2, Volume2, VolumeX, X, Zap, Sparkles, Skull } from "lucide-react";
+import { Check, Clover, FlaskConical, Minus, MoveRight, Trash2, Volume2, VolumeX, X, Zap, Sparkles, Skull } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { AURAS, getAura, tierOf, TIER_LABEL } from "@/game/auras";
 import { GEARS } from "@/game/gears";
@@ -13,6 +13,9 @@ import {
   craftGear,
   discardAura,
   initialState,
+  isOneRollPotion,
+  ownedPotions,
+  effectRemaining,
   setAutoDelete,
   setSkipCutscenes,
   setSoundVolume,
@@ -21,7 +24,6 @@ import {
   usePotion,
   usedSlots,
   type GameState,
-  type PotionKind,
 } from "@/game/engine";
 import { TRAIT_BY_ID } from "@/game/weather";
 import { SkillTreeMenu } from "./SkillTree";
@@ -32,6 +34,8 @@ import { BIOMES, biomeLuck, getBiome } from "@/game/biomes";
 import { BiomeFX } from "./BiomeFX";
 
 type Mutate = (fn: (s: GameState) => GameState) => void;
+
+const POTION_ICON = { luck: Clover, speed: Zap, heavenly: Sparkles, oblivion: Skull } as const;
 
 function GameModal({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   useEffect(() => {
@@ -263,35 +267,48 @@ function CraftMenu({ state, mutate }: { state: GameState; mutate: Mutate }) {
 }
 
 function PotionsMenu({ state, mutate }: { state: GameState; mutate: Mutate }) {
-  const kinds = Object.keys(POTIONS) as PotionKind[];
+  const owned = ownedPotions(state);
   return (
     <>
-      <p className="mb-3 text-sm text-panel-muted">Potions rarely fall from the top of the screen. Tap them to catch them!</p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {kinds.map((k) => {
-          const p = POTIONS[k];
-          const Icon = k === "luck" ? Clover : k === "speed" ? Zap : k === "heavenly" ? Sparkles : Skull;
-          const single = k === "heavenly" || k === "oblivion";
-          return (
-            <div key={k} className="panel flex flex-col gap-2 p-3">
-              <div className={`flex items-center gap-2 text-lg font-bold ${POTION_TONE[k]}`}>
-                <Icon className="h-5 w-5" /> {p.name}
+      <p className="mb-3 text-sm text-panel-muted">
+        Potions rarely fall from the top of the screen. Tap them to catch them! Only potions you own are listed here.
+      </p>
+      {owned.length === 0 ? (
+        <div className="panel flex flex-col items-center gap-2 p-6 text-center">
+          <FlaskConical className="h-8 w-8 text-panel-muted" />
+          <p className="font-bold">No potions yet</p>
+          <p className="text-sm text-panel-muted">Catch a falling bottle and it will show up here.</p>
+        </div>
+      ) : (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {owned.map((k) => {
+            const p = POTIONS[k];
+            const Icon = POTION_ICON[p.icon];
+            const single = isOneRollPotion(k);
+            const active = effectRemaining(state, k);
+            return (
+              <div key={k} className="panel flex flex-col gap-2 p-3">
+                <div className={`flex items-center gap-2 text-lg font-bold ${POTION_TONE[k]}`}>
+                  <Icon className="h-5 w-5" /> {p.name}
+                </div>
+                <p className="text-sm text-panel-muted">
+                  {single
+                    ? `${fmt(p.bonus)}× luck · next roll only`
+                    : `+${Math.round(p.bonus * 100)}% ${p.icon === "luck" ? "luck" : "roll speed"} for ${mmss(p.durationMs)}`}
+                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold">Owned: {state.potions[k]}</span>
+                  {active > 0 && <span className="text-sm font-semibold text-success">Active {mmss(active)}</span>}
+                  {state.oneRollPotion === k && <span className="text-xs font-bold text-success">ARMED</span>}
+                  <ActionButton onClick={() => mutate((s) => usePotion(s, k))} disabled={single && state.oneRollPotion !== null}>
+                    {single ? "Arm" : "Use"}
+                  </ActionButton>
+                </div>
               </div>
-              <p className="text-sm text-panel-muted">
-                {single ? `${fmt(p.bonus)}× luck · next roll only` : `+${Math.round(p.bonus * 100)}% ${k === "luck" ? "luck" : "roll speed"} for ${mmss(p.durationMs)}`}
-              </p>
-              <div className="flex items-center justify-between">
-                <span className="font-bold">Owned: {state.potions[k]}</span>
-                {(k === "luck" || k === "speed") && state.effects[k] > 0 && <span className="text-sm font-semibold text-success">Active {mmss(state.effects[k])}</span>}
-                {state.oneRollPotion === k && <span className="text-xs font-bold text-success">ARMED</span>}
-                <ActionButton onClick={() => mutate((s) => usePotion(s, k))} disabled={state.potions[k] <= 0 || (single && state.oneRollPotion !== null)}>
-                  {single ? "Arm" : "Use"}
-                </ActionButton>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }
