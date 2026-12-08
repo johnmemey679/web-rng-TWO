@@ -8,6 +8,8 @@ export interface ServerState {
   speedUntil: number | null;
   weather: string | null;
   weatherUntil: number | null;
+  /** While calm: when the next natural biome is due to start. Null = nothing scheduled. */
+  weatherNextAt: number | null;
   /** True while the admin has started a weather by hand; natural rotation then waits. */
   weatherPinned: boolean;
   /** When on, biomes come and go on their own. */
@@ -30,6 +32,7 @@ export const EMPTY_SERVER: ServerState = {
   speedUntil: null,
   weather: null,
   weatherUntil: null,
+  weatherNextAt: null,
   weatherPinned: false,
   weatherAuto: true,
   weatherSeq: 0,
@@ -49,6 +52,7 @@ export interface ServerRow {
   speed_until: string | null;
   weather: string | null;
   weather_until: string | null;
+  weather_next_at?: string | null;
   weather_pinned?: boolean | null;
   weather_auto?: boolean | null;
   weather_seq?: number | string | null;
@@ -71,6 +75,7 @@ export function fromRow(r: ServerRow): ServerState {
     speedUntil: ms(r.speed_until),
     weather: r.weather,
     weatherUntil: ms(r.weather_until),
+    weatherNextAt: ms(r.weather_next_at ?? null),
     weatherPinned: r.weather_pinned === true,
     weatherAuto: r.weather_auto !== false,
     weatherSeq: Number(r.weather_seq) || 0,
@@ -91,6 +96,8 @@ export interface LiveServer {
   speedLeft: number;
   weather: string | null;
   weatherLeft: number;
+  /** While calm: ms until the next natural biome starts (0 when one is active or none is due). */
+  weatherNextLeft: number;
   /** Luck the active weather adds on its own (1 = none). */
   weatherLuck: number;
   weatherAuto: boolean;
@@ -103,6 +110,7 @@ export function liveServer(s: ServerState, now: number): LiveServer {
   const speedLeft = left(s.speedUntil);
   const weatherLeft = s.weather ? left(s.weatherUntil) : 0;
   const activeWeather = weatherLeft > 0 ? s.weather : null;
+  const weatherNextLeft = activeWeather ? 0 : left(s.weatherNextAt);
   const wLuck = weatherLuck(activeWeather);
   return {
     luck: (luckLeft > 0 ? s.luckMult : 1) * wLuck,
@@ -111,6 +119,7 @@ export function liveServer(s: ServerState, now: number): LiveServer {
     speedLeft,
     weather: activeWeather,
     weatherLeft,
+    weatherNextLeft,
     weatherLuck: wLuck,
     weatherAuto: s.weatherAuto,
   };
