@@ -2,6 +2,7 @@ import { ADMIN_LIMITS, EMPTY_SERVER, readRares, type RareEvent, type ServerState
 import { GLOBAL_TOP_N, isGlobalRoll, oddsLabel, rarityRank, AURAS, type Aura } from "./auras";
 import { naturalDuration, pickNaturalWeather } from "./weather";
 import { validGift, type GiftEvent, type GiftReward } from "./gifts";
+import { purchase, rotateMerchantVisit, type MerchantPurchase } from "./merchant";
 
 /**
  * Server-only shared state. The browser can read it but never write it: every change
@@ -120,9 +121,24 @@ export function rotateWeather(s: ServerState, now: number, rng: () => number = M
 
 export function readServerState(): ServerState {
   const now = Date.now();
-  const next = rotateWeather(current(), now);
+  const base = rotateWeather(current(), now);
+  const merchant = rotateMerchantVisit(base.merchant, now);
+  const next = merchant === base.merchant ? base : { ...base, merchant };
   if (next !== current()) holder.__auraRngServerState = next;
   return next;
+}
+
+/**
+ * The traveller's shelf is shared, so buying reserves the unit on the server first: two
+ * players racing for the last bottle cannot both get it. Coins are per-player and are
+ * deducted by the buyer's own save afterwards.
+ */
+export function buyMerchantItem(potion: unknown): MerchantPurchase {
+  const s = readServerState();
+  const result = purchase(s.merchant, String(potion ?? ""), Date.now());
+  if (!result.ok) return result;
+  holder.__auraRngServerState = { ...s, merchant: result.visit };
+  return result;
 }
 
 /** How many rare rolls are kept for open games to pick up. */
