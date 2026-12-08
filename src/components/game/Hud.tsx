@@ -27,6 +27,7 @@ const CHAT_TONE: Record<ChatMsg["kind"], string> = {
   potion: "text-chat-potion",
   warn: "text-chat-warn",
   announce: "text-chat-announce",
+  global: "text-chat-found",
 };
 
 export function ChatFeed({ chat }: { chat: ChatMsg[] }) {
