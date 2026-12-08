@@ -13,12 +13,13 @@ export const QUICK_ROLL_COST = 300;
 export const BASE_SPIN_MS = 1800;
 
 /** Timed potions keep their own timer; two tiers of the same stat never stack, the strongest active one wins. */
-export type TimedPotionKind = "luck" | "luck2" | "luck3" | "speed" | "speed2" | "speed3";
+export type TimedPotionKind = "luck" | "luck2" | "luck3" | "fortune" | "speed" | "speed2" | "speed3";
 export type OneRollPotion = "heavenly" | "oblivion";
 export type PotionKind = TimedPotionKind | OneRollPotion;
 export type PotionIcon = "luck" | "speed" | "heavenly" | "oblivion";
 
 export const POTION_TONE: Record<PotionKind, string> = {
+  fortune: "text-potion-luck",
   luck: "text-potion-luck",
   luck2: "text-potion-luck",
   luck3: "text-potion-luck",
@@ -30,12 +31,13 @@ export const POTION_TONE: Record<PotionKind, string> = {
 };
 
 /** Rarity order: weakest first, the one-roll mega potions last. Also the inventory order. */
-export const POTION_ORDER: PotionKind[] = ["luck", "luck2", "luck3", "speed", "speed2", "speed3", "heavenly", "oblivion"];
+export const POTION_ORDER: PotionKind[] = ["luck", "luck2", "luck3", "fortune", "speed", "speed2", "speed3", "heavenly", "oblivion"];
 
 export const POTIONS: Record<PotionKind, { name: string; bonus: number; durationMs: number; icon: PotionIcon }> = {
   luck: { name: "Lucky Potion", bonus: 1, durationMs: 90_000, icon: "luck" },
   luck2: { name: "Lucky II Potion", bonus: 2, durationMs: 120_000, icon: "luck" },
   luck3: { name: "Lucky III Potion", bonus: 3, durationMs: 150_000, icon: "luck" },
+  fortune: { name: "Fortune Potion", bonus: 5, durationMs: 180_000, icon: "luck" },
   speed: { name: "Speed Potion", bonus: 0.5, durationMs: 90_000, icon: "speed" },
   speed2: { name: "Speed II Potion", bonus: 1, durationMs: 120_000, icon: "speed" },
   speed3: { name: "Speed III Potion", bonus: 1.5, durationMs: 150_000, icon: "speed" },
@@ -131,8 +133,8 @@ export function initialState(): GameState {
     discovered: [],
     gears: [],
     equipped: [],
-    potions: { luck: 0, luck2: 0, luck3: 0, speed: 0, speed2: 0, speed3: 0, heavenly: 0, oblivion: 0 },
-    effects: { luck: 0, luck2: 0, luck3: 0, speed: 0, speed2: 0, speed3: 0 },
+    potions: { luck: 0, luck2: 0, luck3: 0, fortune: 0, speed: 0, speed2: 0, speed3: 0, heavenly: 0, oblivion: 0 },
+    effects: { luck: 0, luck2: 0, luck3: 0, fortune: 0, speed: 0, speed2: 0, speed3: 0 },
     oneRollPotion: null,
     receivedGifts: [],
     autoRoll: false,
@@ -308,6 +310,15 @@ export function toggleEquip(s: GameState, gearId: string): GameState {
 
 export function collectPotion(s: GameState, kind: PotionKind): GameState {
   return { ...s, potions: { ...s.potions, [kind]: s.potions[kind] + 1 } };
+}
+
+/**
+ * Pay the Mystery Traveller. Coins are checked again here so a stale shop UI can never
+ * spend coins the player no longer has; the potion lands in the normal inventory.
+ */
+export function buyMerchantPotion(s: GameState, kind: PotionKind, price: number): GameState | null {
+  if (price <= 0 || s.coins < price) return null;
+  return collectPotion({ ...s, coins: s.coins - price }, kind);
 }
 
 export function usePotion(s: GameState, kind: PotionKind): GameState {
