@@ -119,13 +119,17 @@ export function rotateMerchantVisit(
     return { ...visit, offers: [], until: 0, nextAt: now + merchantGap(rng) };
   }
 
-  const nextAt = visit ? visit.nextAt : now + merchantGap(rng, true);
-  if (now < nextAt) return visit;
+  if (!visit) {
+    // First run: nothing is scheduled yet, so book the first appearance.
+    return { seq: 0, until: 0, nextAt: now + merchantGap(rng, true), offers: [] };
+  }
+
+  if (now < visit.nextAt) return visit;
 
   return {
-    seq: (visit?.seq ?? 0) + 1,
+    seq: visit.seq + 1,
     until: now + MERCHANT_VISIT_MS,
-    nextAt,
+    nextAt: visit.nextAt,
     offers: rollMerchantStock(rng),
   };
 }
