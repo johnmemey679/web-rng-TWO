@@ -59,3 +59,52 @@ describe("expanded aura catalogue", () => {
     }
   });
 });
+describe("expanded aura catalogue (150 new auras)", () => {
+  it("keeps every aura id and display name unique", () => {
+    const ids = AURAS.map((a) => a.id);
+    const names = AURAS.map((a) => a.name);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("holds at least 220 rollable auras from 1 in 2 up to quadrillion odds", () => {
+    expect(AURAS.length).toBeGreaterThanOrEqual(220);
+    expect(Math.min(...AURAS.map((a) => a.chance))).toBe(2);
+    expect(Math.max(...AURAS.map((a) => a.chance))).toBeGreaterThanOrEqual(1e15);
+  });
+
+  it("spreads the new auras over every rarity band", () => {
+    const bands = [
+      [1, 100],
+      [100, 1_000],
+      [1_000, 100_000],
+      [100_000, 10_000_000],
+      [10_000_000, 1_000_000_000],
+      [1_000_000_000, 100_000_000_000],
+      [100_000_000_000, Infinity],
+    ];
+    for (const [lo, hi] of bands) {
+      expect(AURAS.filter((a) => a.chance >= lo && a.chance < hi).length).toBeGreaterThan(2);
+    }
+  });
+
+  it("gives the new rare auras a cutscene theme and the rarest ones a finale", () => {
+    for (const id of ["ember", "pyreking", "frost-monarch", "glitchking", "star-eidolon"]) {
+      expect(getAura(id).theme).toBeUndefined();
+    }
+    for (const id of ["pyreking", "frostmonarch", "glitchking", "star-eidolon", "void-apex"]) {
+      expect(getAura(id).theme).toBeDefined();
+    }
+    for (const id of ["tempest-regent", "abyss-overlord", "solstice-prime", "plague-deity", "celestia", "genesis-prime"]) {
+      expect(getAura(id).finale).toBeDefined();
+      expect(getAura(id).chance).toBeGreaterThanOrEqual(1e11);
+    }
+  });
+
+  it("can roll a new aura in every biome", () => {
+    for (const id of ["clover", "sandstone", "thornlord", "nature-regent"]) {
+      const aura = getAura(id);
+      for (const biome of BIOMES) expect(canRollInBiome(aura, biome.id)).toBe(true);
+    }
+  });
+});
