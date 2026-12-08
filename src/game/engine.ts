@@ -75,6 +75,12 @@ export function potionCount(s: GameState): number {
   return POTION_ORDER.reduce((sum, k) => sum + (s.potions[k] ?? 0), 0);
 }
 
+/** Milliseconds left on a timed potion; one-roll potions never have a timer. */
+export function effectRemaining(s: GameState, kind: PotionKind): number {
+  if (isOneRollPotion(kind)) return 0;
+  return s.effects[kind] ?? 0;
+}
+
 export interface GameState {
   playerName: string;
   biome: BiomeId;
