@@ -158,6 +158,7 @@ export function purchase(visit: MerchantVisit | null, potion: string, now: numbe
   const index = visit.offers.findIndex((offer) => offer.potion === potion);
   if (index < 0) return { ok: false, error: "That potion is not in stock." };
   const offer = visit.offers[index];
+  if (!offer) return { ok: false, error: "That potion is not in stock." };
   if (offer.stock <= 0) return { ok: false, error: "Sold out!" };
 
   const offers = visit.offers.map((o, i) => (i === index ? { ...o, stock: o.stock - 1 } : o));
