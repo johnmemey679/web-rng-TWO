@@ -1,6 +1,6 @@
 import { Check, Clover, FlaskConical, Minus, MoveRight, Trash2, Volume2, VolumeX, X, Zap, Sparkles, Skull } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import type { LiveMerchant } from "@/game/merchant";
+import type { LiveMerchant } from "@/game/server";
 import { MerchantShop } from "./MerchantShop";
 import { AURAS, getAura, tierOf, TIER_LABEL } from "@/game/auras";
 import { GEARS } from "@/game/gears";
