@@ -221,7 +221,7 @@ export function useGame() {
           ? `${Math.round(w.chance * 100)}% chance for the ${w.trait.name} mutation${luck}.`
           : `${Math.round(w.chance * 100)}% chance for ${w.trait.name} auras (x${w.trait.coinMult} coins)${luck}.`
         : "";
-      say(w ? `[${w.name}]: ${w.blurb} ${effect}` : "[Calm]: The weather has cleared.", "info");
+      say(w ? `[${w.name}]: ${w.blurb} ${effect}` : "[Calm]: The weather has cleared. The next biome is a long way off.", "info");
     }
     seen.current = { ann: server.announcementSeq, storm: server.stormSeq, luck: live.luck, speed: live.speed, weather: live.weather };
   }, [ready, server, live.luck, live.speed, live.weather, say, later, spawnDrop]);
