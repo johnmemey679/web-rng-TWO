@@ -65,14 +65,19 @@ describe("merchant stock", () => {
 });
 
 describe("merchant visits", () => {
-  it("waits for the gap, then opens for two minutes", () => {
-    const first = rotateMerchantVisit(null, 0, () => 0.5);
-    expect(first).not.toBeNull();
+  it("schedules the first appearance, then opens for two minutes", () => {
+    const scheduled = rotateMerchantVisit(null, 0, () => 0.5);
+    expect(scheduled).not.toBeNull();
+    expect(scheduled!.until).toBe(0);
+    expect(scheduled!.offers).toHaveLength(0);
     // The very first visit is sooner than the regular ~50 minute wander.
-    expect(first!.until).toBe(merchantGap(() => 0.5, true));
-    expect(first!.nextAt).toBe(merchantGap(() => 0.5, true));
-    expect(first!.offers.length).toBeGreaterThan(0);
-    expect(first!.until).toBe(first!.nextAt + MERCHANT_VISIT_MS);
+    expect(scheduled!.nextAt).toBe(merchantGap(() => 0.5, true));
+
+    const opened = rotateMerchantVisit(scheduled, scheduled!.nextAt, () => 0.5);
+    expect(opened!.seq).toBe(1);
+    expect(opened!.until).toBe(scheduled!.nextAt + MERCHANT_VISIT_MS);
+    expect(MERCHANT_VISIT_MS).toBe(2 * 60_000);
+    expect(opened!.offers.length).toBeGreaterThan(0);
   });
 
   it("opens a visit once its scheduled time arrives", () => {
