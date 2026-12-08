@@ -93,6 +93,9 @@ export function StatusBlock({ state, live }: { state: GameState; live: LiveServe
       <div className="mb-1 text-[11px] font-semibold uppercase leading-tight tracking-wider text-muted-foreground">
         <div>v1.0</div>
         <div style={weather ? { color: weather.color } : undefined}>[{weather ? weather.name : "CALM"}]</div>
+        {!weather && live.weatherNextLeft > 0 ? (
+          <div className="text-muted-foreground">next biome {mmss(live.weatherNextLeft)}</div>
+        ) : null}
         <div className="text-outline" style={auraVar(getBiome(state.biome).accent)}><span className="aura-text">{getBiome(state.biome).name.toUpperCase()}</span></div>
       </div>
       <StatBar label="Luck" tone="text-stat-luck ring-1 ring-stat-luck" icon={<Clover className="h-4 w-4" />} value={mult(getLuck(state, false, live.luck))} />
@@ -216,6 +219,8 @@ export function EffectsBar({ state, live }: { state: GameState; live: LiveServer
     items.push({ key: `Server roll speed ${mult(live.speed)}`, icon: <Globe className="h-5 w-5" />, label: mmss(live.speedLeft), tone: "text-stat-speed" });
   if (weather)
     items.push({ key: `${weather.name} weather`, icon: <CloudLightning className="h-5 w-5" />, label: mmss(live.weatherLeft), tone: "text-chat-warn" });
+  if (!weather && live.weatherNextLeft > 0)
+    items.push({ key: "next biome", icon: <CloudLightning className="h-5 w-5" />, label: mmss(live.weatherNextLeft), tone: "text-muted-foreground" });
   if (state.effects.luck > 0)
     items.push({ key: "luck", icon: <Clover className="h-5 w-5" />, label: mmss(state.effects.luck), tone: "text-potion-luck" });
   if (state.effects.speed > 0)
