@@ -1752,3 +1752,14 @@
 @keyframes cs-creation-seed { 0%, 40% { opacity: 0; transform: scale(0) rotate(-180deg); } 70%, 100% { opacity: 1; transform: scale(1) rotate(0); } }
 @keyframes cs-creation-bloom { 0%, 65% { opacity: 0; transform: scale(.1); } 88%, 100% { opacity: .9; transform: scale(8); } }
 @keyframes cs-creation-petal { 0%, 45% { opacity: 0; transform: rotate(calc(var(--i) * 18deg)) translateY(10vmin) scale(.1); } 82%, 100% { opacity: .75; transform: rotate(calc(var(--i) * 18deg)) translateY(-2vmin) scale(1); } }
+
+/* Skill tree: flash when a node is purchased. */
+@utility animate-skill-unlock {
+  animation: skill-unlock 900ms ease-out;
+}
+
+@keyframes skill-unlock {
+  0% { scale: 1; box-shadow: 0 0 0 0 oklch(0.86 0.16 90 / 0.9); filter: brightness(1); }
+  30% { scale: 1.03; box-shadow: 0 0 0 7px oklch(0.86 0.16 90 / 0.35); filter: brightness(1.45); }
+  100% { scale: 1; box-shadow: 0 0 0 0 oklch(0.86 0.16 90 / 0); filter: brightness(1); }
+}
