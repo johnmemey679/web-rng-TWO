@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AURAS, tierOf, type Aura, type Tier } from "./auras";
+import { useServerFn } from "@tanstack/react-start";
+import { AURAS, isGlobalRoll, tierOf, type Aura, type Tier } from "./auras";
 import {
   POTIONS,
   applyRoll,
@@ -22,6 +23,8 @@ import {
   type PotionKind,
 } from "./engine";
 import { useServerState } from "./useServerState";
+import { reportRareRoll } from "./state.functions";
+import { rareMessage } from "./server";
 import { WEATHER_BY_ID, rollTrait, type Trait } from "./weather";
 import { unlockCutsceneAudio } from "./cutsceneAudio";
 import { giftLabel, receiveGift } from "./gifts";
@@ -41,7 +44,7 @@ export interface RollView {
   cutMs: number;
 }
 
-export type ChatKind = "info" | "found" | "potion" | "warn" | "announce";
+export type ChatKind = "info" | "found" | "potion" | "warn" | "announce" | "global";
 export interface ChatMsg {
   id: number;
   text: string;
@@ -101,6 +104,7 @@ export function useGame() {
   const timers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const startRollRef = useRef<() => void>(() => {});
   const { server, live, ready } = useServerState();
+  const reportRare = useServerFn(reportRareRoll);
   const liveRef = useRef(live);
   liveRef.current = live;
   const [banner, setBanner] = useState<{ id: number; text: string } | null>(null);
@@ -226,6 +230,22 @@ export function useGame() {
     seen.current = { ann: server.announcementSeq, storm: server.stormSeq, luck: live.luck, speed: live.speed, weather: live.weather };
   }, [ready, server, live.luck, live.speed, live.weather, say, later, spawnDrop]);
 
+  // Rare rolls from any player show up in the shared chat feed for everyone.
+  const seenRares = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const list = server.rares ?? [];
+    if (!seenRares.current) {
+      // Skip the backlog on join, but keep anything reported after this client opened.
+      seenRares.current = new Set(list.filter((r) => r.at < joinedAt.current).map((r) => r.id));
+    }
+    for (const r of list) {
+      if (seenRares.current.has(r.id)) continue;
+      seenRares.current.add(r.id);
+      say(rareMessage(r), "global");
+    }
+  }, [ready, server.rares, say]);
+
   const grabDrop = useCallback(
     (id: number) => {
       const drop = dropsRef.current.find((x) => x.id === id);
@@ -280,6 +300,10 @@ export function useGame() {
         } else if (result.firstTime && aura.chance >= 16) {
           say(`New aura discovered: ${aura.name} (1 in ${odds})`, "info");
         }
+        if (isGlobalRoll(aura)) {
+          // Top-10 / 1-in-a-quadrillion rolls are announced to everyone in the shared chat.
+          void reportRare({ data: { player: result.state.playerName, aura: aura.id, chance: aura.chance } }).catch(() => {});
+        }
         if (trait) {
           say(
             trait.mutation
@@ -297,7 +321,7 @@ export function useGame() {
         });
       });
     });
-  }, [later, say]);
+  }, [later, say, reportRare]);
 
   startRollRef.current = startRoll;
 
