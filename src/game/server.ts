@@ -1,0 +1,96 @@
+import { readGifts, type GiftEvent } from "./gifts";
+/** Shared state every player reads live. Only the admin panel (server-checked) can change it. */
+export interface ServerState {
+  luckMult: number;
+  luckUntil: number | null;
+  speedMult: number;
+  speedUntil: number | null;
+  weather: string | null;
+  weatherUntil: number | null;
+  announcement: string | null;
+  announcementSeq: number;
+  announcedAt: number | null;
+  stormSeq: number;
+  stormAt: number | null;
+  stormCount: number;
+  gifts: GiftEvent[];
+}
+
+export const EMPTY_SERVER: ServerState = {
+  luckMult: 1,
+  luckUntil: null,
+  speedMult: 1,
+  speedUntil: null,
+  weather: null,
+  weatherUntil: null,
+  announcement: null,
+  announcementSeq: 0,
+  announcedAt: null,
+  stormSeq: 0,
+  stormAt: null,
+  stormCount: 0,
+  gifts: [],
+};
+
+export interface ServerRow {
+  luck_mult: number | string;
+  luck_until: string | null;
+  speed_mult: number | string;
+  speed_until: string | null;
+  weather: string | null;
+  weather_until: string | null;
+  announcement: string | null;
+  announcement_seq: number | string;
+  announced_at: string | null;
+  storm_seq: number | string;
+  storm_at: string | null;
+  storm_count: number | string;
+  gift_events?: unknown;
+}
+
+const ms = (v: string | null) => (v ? Date.parse(v) : null);
+
+export function fromRow(r: ServerRow): ServerState {
+  return {
+    luckMult: Number(r.luck_mult) || 1,
+    luckUntil: ms(r.luck_until),
+    speedMult: Number(r.speed_mult) || 1,
+    speedUntil: ms(r.speed_until),
+    weather: r.weather,
+    weatherUntil: ms(r.weather_until),
+    announcement: r.announcement,
+    announcementSeq: Number(r.announcement_seq) || 0,
+    announcedAt: ms(r.announced_at),
+    stormSeq: Number(r.storm_seq) || 0,
+    stormAt: ms(r.storm_at),
+    stormCount: Number(r.storm_count) || 0,
+    gifts: readGifts(r.gift_events),
+  };
+}
+
+export interface LiveServer {
+  luck: number;
+  luckLeft: number;
+  speed: number;
+  speedLeft: number;
+  weather: string | null;
+  weatherLeft: number;
+}
+
+/** What is in effect right now: a boost or weather counts only until its end time. */
+export function liveServer(s: ServerState, now: number): LiveServer {
+  const left = (until: number | null) => (until && until > now ? until - now : 0);
+  const luckLeft = left(s.luckUntil);
+  const speedLeft = left(s.speedUntil);
+  const weatherLeft = s.weather ? left(s.weatherUntil) : 0;
+  return {
+    luck: luckLeft > 0 ? s.luckMult : 1,
+    luckLeft,
+    speed: speedLeft > 0 ? s.speedMult : 1,
+    speedLeft,
+    weather: weatherLeft > 0 ? s.weather : null,
+    weatherLeft,
+  };
+}
+
+export const ADMIN_LIMITS = { luck: 1_000_000, speed: 20, minutes: 1440, storm: 60, text: 160 } as const;
